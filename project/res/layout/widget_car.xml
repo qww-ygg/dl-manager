@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:id="@id/widget_root" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:id="@id/widget_card_bg" android:layout_width="fill_parent" android:layout_height="fill_parent" android:src="@drawable/widget_card_normal" android:scaleType="fitXY" android:contentDescription="@null" />
+    <LinearLayout android:orientation="vertical" android:id="@id/widget_content" android:padding="8.0dip" android:layout_width="fill_parent" android:layout_height="fill_parent">
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content">
+            <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                <TextView android:textSize="14.0sp" android:textStyle="bold" android:textColor="#ff1b2430" android:ellipsize="end" android:id="@id/widget_car_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_default_car" android:singleLine="true" />
+                <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/widget_refresh_box" android:layout_width="wrap_content" android:layout_height="wrap_content">
+                    <ImageView android:id="@id/widget_refresh_icon" android:layout_width="11.0dip" android:layout_height="11.0dip" android:layout_marginRight="3.0dip" android:src="@drawable/ic_refresh" android:contentDescription="刷新车况" />
+                    <TextView android:textSize="10.0sp" android:textColor="#ff7a8595" android:id="@id/widget_updated" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--" android:singleLine="true" />
+                </LinearLayout>
+            </LinearLayout>
+            <TextView android:textSize="9.0sp" android:textStyle="bold" android:textColor="#ff0f8a52" android:ellipsize="end" android:id="@id/widget_charge_eta" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginRight="4.0dip" android:maxWidth="104.0dip" android:singleLine="true" android:includeFontPadding="false" />
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/widget_collect_box" android:paddingLeft="6.0dip" android:paddingRight="6.0dip" android:layout_width="wrap_content" android:layout_height="40.0dip">
+                <TextView android:textSize="8.0sp" android:textColor="#ff5f6a79" android:id="@id/widget_collect_state" android:background="@drawable/widget_chip_off" android:paddingLeft="6.0dip" android:paddingTop="2.0dip" android:paddingRight="6.0dip" android:paddingBottom="2.0dip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="未采集" />
+                <TextView android:textSize="11.0sp" android:textColor="#ff5f6a79" android:id="@id/widget_collect_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="8.0dip" android:text="@string/widget_collect_label" />
+                <ImageView android:id="@id/widget_collect_toggle" android:layout_width="40.0dip" android:layout_height="20.0dip" android:layout_marginLeft="8.0dip" android:src="@drawable/widget_switch_off" android:scaleType="fitXY" android:contentDescription="@string/widget_collect_label" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="5.0dip">
+            <TextView android:textSize="8.0sp" android:textColor="#ff0f8a52" android:gravity="center" android:id="@id/widget_chip_engine" android:background="@drawable/widget_chip_ok" android:padding="2.0dip" android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="--" android:singleLine="true" android:layout_weight="1.0" />
+            <TextView android:textSize="8.0sp" android:textColor="#ff0f8a52" android:gravity="center" android:id="@id/widget_chip_window" android:background="@drawable/widget_chip_ok" android:padding="2.0dip" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="4.0dip" android:text="--" android:singleLine="true" android:layout_weight="1.0" />
+            <TextView android:textSize="8.0sp" android:textColor="#ff0f8a52" android:gravity="center" android:id="@id/widget_chip_lock" android:background="@drawable/widget_chip_ok" android:padding="2.0dip" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="4.0dip" android:text="--" android:singleLine="true" android:layout_weight="1.0" />
+            <TextView android:textSize="8.0sp" android:textColor="#ff0f8a52" android:gravity="center" android:id="@id/widget_chip_door" android:background="@drawable/widget_chip_ok" android:padding="2.0dip" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="4.0dip" android:text="--" android:singleLine="true" android:layout_weight="1.0" />
+            <TextView android:textSize="8.0sp" android:textColor="#ffc93b40" android:gravity="center" android:id="@id/widget_chip_bt" android:background="@drawable/widget_chip_bt" android:paddingLeft="4.0dip" android:paddingTop="2.0dip" android:paddingRight="4.0dip" android:paddingBottom="2.0dip" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_marginLeft="4.0dip" android:text="蓝牙 ›" android:singleLine="true" android:layout_weight="1.0" android:letterSpacing="0.03" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_marginTop="4.0dip" android:layout_weight="1.0">
+            <LinearLayout android:gravity="center_horizontal" android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                <TextView android:textSize="20.0sp" android:textStyle="bold" android:textColor="#ff1b2430" android:id="@id/widget_range" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--" />
+                <TextView android:textSize="8.5sp" android:textColor="#ff7a8595" android:id="@id/widget_range_unit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_range_unit" />
+            </LinearLayout>
+            <FrameLayout android:id="@id/widget_ev_box" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0">
+                <ImageView android:layout_gravity="center" android:id="@id/widget_ev_ring" android:layout_width="fill_parent" android:layout_height="fill_parent" android:src="@drawable/widget_ring_placeholder" android:scaleType="centerInside" android:contentDescription="@string/widget_ev" />
+            </FrameLayout>
+            <FrameLayout android:id="@id/widget_fuel_box" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0">
+                <ImageView android:layout_gravity="center" android:id="@id/widget_fuel_ring" android:layout_width="fill_parent" android:layout_height="fill_parent" android:src="@drawable/widget_ring_placeholder" android:scaleType="centerInside" android:contentDescription="@string/widget_fuel" />
+            </FrameLayout>
+            <FrameLayout android:id="@id/widget_consume_box" android:visibility="gone" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0">
+                <LinearLayout android:gravity="center_horizontal" android:layout_gravity="center" android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content">
+                    <LinearLayout android:gravity="bottom" android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content">
+                        <TextView android:textSize="20.0sp" android:textStyle="bold" android:textColor="#ff1b2430" android:id="@id/widget_consume_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--" android:singleLine="true" />
+                        <TextView android:textSize="9.0sp" android:textColor="#ff7a8595" android:id="@id/widget_consume_unit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="度" android:singleLine="true" android:layout_marginStart="1.0dip" />
+                    </LinearLayout>
+                    <TextView android:textSize="8.0sp" android:textColor="#ff7a8595" android:id="@id/widget_consume_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_consume_label" android:singleLine="true" />
+                </LinearLayout>
+            </FrameLayout>
+            <FrameLayout android:id="@id/widget_tire_box" android:visibility="gone" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0">
+                <ImageView android:layout_gravity="center" android:id="@id/widget_tire_car" android:layout_width="24.0dip" android:layout_height="fill_parent" android:src="@mipmap/car_modle" android:scaleType="fitCenter" android:contentDescription="@null" />
+                <LinearLayout android:layout_gravity="center" android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="fill_parent">
+                    <LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0">
+                        <TextView android:textSize="11.0sp" android:textStyle="bold" android:textColor="#ff1b2430" android:gravity="center" android:id="@id/widget_tire_fl" android:layout_width="0.0dip" android:layout_height="fill_parent" android:text="--" android:layout_weight="1.0" />
+                        <TextView android:textSize="11.0sp" android:textStyle="bold" android:textColor="#ff1b2430" android:gravity="center" android:id="@id/widget_tire_fr" android:layout_width="0.0dip" android:layout_height="fill_parent" android:text="--" android:layout_weight="1.0" />
+                    </LinearLayout>
+                    <TextView android:layout_width="fill_parent" android:layout_height="12.0dip" />
+                    <LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0">
+                        <TextView android:textSize="11.0sp" android:textStyle="bold" android:textColor="#ff1b2430" android:gravity="center" android:id="@id/widget_tire_rl" android:layout_width="0.0dip" android:layout_height="fill_parent" android:text="--" android:layout_weight="1.0" />
+                        <TextView android:textSize="11.0sp" android:textStyle="bold" android:textColor="#ff1b2430" android:gravity="center" android:id="@id/widget_tire_rr" android:layout_width="0.0dip" android:layout_height="fill_parent" android:text="--" android:layout_weight="1.0" />
+                    </LinearLayout>
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
+        <TextView android:id="@id/widget_divider" android:background="#2b7887a0" android:layout_width="fill_parent" android:layout_height="1.0dip" android:layout_marginTop="5.0dip" />
+        <FrameLayout android:id="@id/widget_action_box" android:layout_width="fill_parent" android:layout_height="36.0dip" android:layout_marginTop="2.0dip">
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/widget_action_row" android:layout_width="fill_parent" android:layout_height="fill_parent">
+                <LinearLayout android:gravity="center" android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0">
+                    <ImageView android:id="@id/widget_act_unlock" android:layout_width="18.0dip" android:layout_height="18.0dip" android:src="@drawable/ic_unlock" android:contentDescription="解锁" />
+                    <TextView android:textSize="8.0sp" android:textColor="#ff7a8595" android:id="@id/widget_act_unlock_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1.0dip" android:text="解锁" android:singleLine="true" />
+                </LinearLayout>
+                <TextView android:id="@id/widget_divider_1" android:background="#2b7887a0" android:layout_width="1.0dip" android:layout_height="20.0dip" />
+                <LinearLayout android:gravity="center" android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0">
+                    <ImageView android:id="@id/widget_act_lock" android:layout_width="18.0dip" android:layout_height="18.0dip" android:src="@drawable/ic_lock" android:contentDescription="上锁" />
+                    <TextView android:textSize="8.0sp" android:textColor="#ff7a8595" android:id="@id/widget_act_lock_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1.0dip" android:text="锁车" android:singleLine="true" />
+                </LinearLayout>
+                <TextView android:id="@id/widget_divider_2" android:background="#2b7887a0" android:layout_width="1.0dip" android:layout_height="20.0dip" />
+                <LinearLayout android:gravity="center" android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0">
+                    <ImageView android:id="@id/widget_act_find" android:layout_width="18.0dip" android:layout_height="18.0dip" android:src="@drawable/ic_find" android:contentDescription="动作三" />
+                    <TextView android:textSize="8.0sp" android:textColor="#ff7a8595" android:id="@id/widget_act_find_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1.0dip" android:text="车窗透气" android:singleLine="true" />
+                </LinearLayout>
+                <TextView android:id="@id/widget_divider_3" android:background="#2b7887a0" android:layout_width="1.0dip" android:layout_height="20.0dip" />
+                <LinearLayout android:gravity="center" android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0">
+                    <ImageView android:id="@id/widget_act_power_lock" android:layout_width="18.0dip" android:layout_height="18.0dip" android:src="@drawable/ic_power_off_lock" android:contentDescription="熄火锁车" />
+                    <TextView android:textSize="8.0sp" android:textColor="#ff7a8595" android:id="@id/widget_act_power_lock_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1.0dip" android:text="熄火锁车" android:singleLine="true" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:gravity="center" android:orientation="horizontal" android:id="@id/widget_confirm_bar" android:background="@drawable/widget_confirm_arm" android:visibility="gone" android:layout_width="fill_parent" android:layout_height="fill_parent">
+                <ImageView android:id="@id/widget_confirm_icon" android:layout_width="18.0dip" android:layout_height="18.0dip" android:src="@drawable/ic_check" android:contentDescription="确认" />
+                <TextView android:textSize="12.0sp" android:textColor="#ffffffff" android:id="@id/widget_confirm_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="6.0dip" android:text="再点一次确认" android:singleLine="true" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

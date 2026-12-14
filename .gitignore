@@ -1,0 +1,111 @@
+# ── 本地工作区、依赖与工具链 ─────────────────────────────────────────────
+# work/ 统一承接调试材料、构建产物、备份、凭据和一次性脚本，全部仅本机保留。
+/work/
+/.tools/
+/.venv/
+
+# 旧构建包已整体迁入 work/builds/；如以后手工导出，也不进入仓库。
+/dist/
+
+# ── apktool 工程缓存与构建输出 ───────────────────────────────────────────
+# 只排除生成的缓存目录，保留 project/res、assets、lib 中随包运行的应用资产。
+/project/build/
+/project/dist/
+/project/.gradle/
+/project/.idea/
+/project/.vs/
+/project/.settings/
+/project/.classpath
+/project/.project
+/project/local.properties
+/project/*.iml
+
+# 编译/打包产物（放在 work/ 之外时同样不进版本库）
+*.apk
+*.apks
+*.aab
+*.idsig
+*.dex
+*.odex
+*.vdex
+*.oat
+*.class
+*.aar
+*.jad
+*.jks
+*.keystore
+*.pkcs12
+*.p12
+*.pfx
+*.bks
+*.p8
+*.hprof
+*.profraw
+*.gcno
+*.gcda
+!project/assets/dexopt/baseline.prof
+!project/assets/dexopt/baseline.profm
+
+# ── 调试、抓取与分析产物 ─────────────────────────────────────────────────
+*.log
+*.logcat
+*.pcap
+*.pcapng
+*.cap
+*.har
+*.saz
+*.qlog
+*.trace
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+*.dmp
+*.core
+*.bak
+*.bak-*
+*.orig
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.gif
+
+# ── 本地配置、凭据及平台文件 ─────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+local.properties
+*.local
+/.vscode/
+/.idea/
+/*.iml
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.Spotlight-V100/
+.Trashes/
+
+# ── Python 与测试缓存 ─────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+coverage/
+*.egg-info/
+*.spec
+
+# 仅忽略根目录的 Gradle 输出；不按 basename 忽略任意嵌套的 build 目录，
+# 例如 project/unknown/META-INF/com/android/build/ 内的应用元数据应保留。
+/build/
+
+# 说明：project/ 内的 PNG、MP3、.so、smali、XML 与 assets/dexopt 的
+# baseline.prof/profm 是应用工程资产，须随代码版本管理，不能按后缀全局忽略。

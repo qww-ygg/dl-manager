@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:background="@color/dm_bg" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="56.0dip" android:paddingStart="8.0dip" android:paddingEnd="16.0dip">
+        <ImageView android:id="@id/back" android:padding="12.0dip" android:layout_width="44.0dip" android:layout_height="44.0dip" android:src="@drawable/ic_chevron_right" android:tint="@color/dm_text_primary" android:contentDescription="返回" android:rotation="180.0" />
+        <TextView android:textSize="22.0sp" android:textStyle="bold" android:textColor="@color/dm_text_primary" android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="更多控制" android:includeFontPadding="false" android:layout_weight="1.0" />
+        <ImageView android:id="@id/refresh" android:background="@drawable/dm_ripple_bg" android:padding="12.0dip" android:layout_width="44.0dip" android:layout_height="44.0dip" android:src="@drawable/ic_refresh" android:tint="@color/dm_text_secondary" android:contentDescription="刷新" />
+    </LinearLayout>
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/changeBar" android:background="@drawable/dm_card" android:visibility="gone" android:layout_width="fill_parent" android:layout_height="44.0dip" android:layout_marginBottom="8.0dip" android:paddingStart="14.0dip" android:paddingEnd="14.0dip" android:layout_marginStart="16.0dip" android:layout_marginEnd="16.0dip">
+        <TextView android:textSize="13.0sp" android:textColor="@color/dm_warning" android:id="@id/changeText" android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="⚠ 有改动未生效" android:includeFontPadding="false" android:layout_weight="1.0" />
+        <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/dm_text_primary" android:id="@id/changeApply" android:paddingTop="8.0dip" android:paddingBottom="8.0dip" android:focusable="true" android:clickable="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="立即生效" android:includeFontPadding="false" android:paddingStart="12.0dip" />
+    </LinearLayout>
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/tabBar" android:background="@drawable/dm_sunken" android:padding="4.0dip" android:layout_width="fill_parent" android:layout_height="44.0dip" android:layout_marginStart="16.0dip" android:layout_marginEnd="16.0dip">
+        <TextView android:textSize="13.0sp" android:textColor="@color/dm_text_secondary" android:gravity="center" android:id="@id/tabAc" android:layout_width="0.0dip" android:layout_height="36.0dip" android:text="空调" android:includeFontPadding="false" android:layout_weight="1.0" />
+        <TextView android:textSize="13.0sp" android:textColor="@color/dm_text_secondary" android:gravity="center" android:id="@id/tabWindow" android:layout_width="0.0dip" android:layout_height="36.0dip" android:text="车窗" android:includeFontPadding="false" android:layout_weight="1.0" />
+        <TextView android:textSize="13.0sp" android:textColor="@color/dm_text_secondary" android:gravity="center" android:id="@id/tabMedia" android:layout_width="0.0dip" android:layout_height="36.0dip" android:text="多媒体" android:includeFontPadding="false" android:layout_weight="1.0" />
+        <TextView android:textSize="13.0sp" android:textColor="@color/dm_text_secondary" android:gravity="center" android:id="@id/tabCustom" android:layout_width="0.0dip" android:layout_height="36.0dip" android:text="自定义" android:includeFontPadding="false" android:layout_weight="1.0" />
+    </LinearLayout>
+    <TextView android:textSize="11.0sp" android:textColor="@color/dm_offline" android:id="@id/onlineHint" android:visibility="gone" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="8.0dip" android:text="车辆离线，仅可查看" android:includeFontPadding="false" android:layout_marginStart="16.0dip" android:layout_marginEnd="16.0dip" />
+    <ScrollView android:scrollbars="none" android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0">
+        <LinearLayout android:orientation="vertical" android:id="@id/contentHost" android:paddingTop="12.0dip" android:paddingBottom="24.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content" android:paddingStart="16.0dip" android:paddingEnd="16.0dip" />
+    </ScrollView>
+</LinearLayout>

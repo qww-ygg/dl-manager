@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:background="@drawable/dm_card" android:padding="12.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginBottom="8.0dip"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content">
+        <TextView android:id="@id/typeChip" android:layout_width="wrap_content" android:layout_height="22.0dip" android:text="台账" style="@style/Widget.Dm.Chip" />
+        <TextView android:textSize="11.0sp" android:textColor="@color/dm_text_tertiary" android:gravity="end" android:id="@id/time" android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="--" android:includeFontPadding="false" android:layout_weight="1.0" />
+    </LinearLayout>
+    <TextView android:textSize="15.0sp" android:textStyle="bold" android:textColor="@color/dm_text_primary" android:id="@id/title" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="6.0dip" android:includeFontPadding="false" />
+    <TextView android:textSize="13.0sp" android:textColor="@color/dm_text_secondary" android:ellipsize="end" android:id="@id/content" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="2.0dip" android:maxLines="2" android:includeFontPadding="false" />
+</LinearLayout>

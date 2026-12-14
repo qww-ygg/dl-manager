@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView android:background="@color/dm_bg" android:layout_width="fill_parent" android:layout_height="fill_parent" android:fillViewport="true"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:orientation="vertical" android:padding="16.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content">
+        <TextView android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginBottom="12.0dip" android:text="连接设置" style="@style/Text.Dm.H3" />
+        <TextView android:id="@id/btnScanImport" android:layout_width="fill_parent" android:layout_height="48.0dip" android:layout_marginBottom="16.0dip" android:text="扫码导入车机配置" style="@style/Widget.Dm.Button.Primary" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="服务器地址" style="@style/Text.Dm.Micro" />
+        <EditText android:textSize="15.0sp" android:textColor="@color/dm_text_primary" android:textColorHint="@color/dm_text_disabled" android:id="@id/etIp" android:background="@drawable/dm_sunken" android:layout_width="fill_parent" android:layout_height="44.0dip" android:layout_marginBottom="10.0dip" android:hint="例如 39.108.101.52" android:inputType="text" android:paddingStart="12.0dip" android:paddingEnd="12.0dip" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="端口" style="@style/Text.Dm.Micro" />
+        <EditText android:textSize="15.0sp" android:textColor="@color/dm_text_primary" android:textColorHint="@color/dm_text_disabled" android:id="@id/etPort" android:background="@drawable/dm_sunken" android:layout_width="fill_parent" android:layout_height="44.0dip" android:layout_marginBottom="10.0dip" android:hint="1883" android:inputType="number" android:paddingStart="12.0dip" android:paddingEnd="12.0dip" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="用户名" style="@style/Text.Dm.Micro" />
+        <EditText android:textSize="15.0sp" android:textColor="@color/dm_text_primary" android:textColorHint="@color/dm_text_disabled" android:id="@id/etUser" android:background="@drawable/dm_sunken" android:layout_width="fill_parent" android:layout_height="44.0dip" android:layout_marginBottom="10.0dip" android:hint="MQTT 用户名" android:inputType="text" android:paddingStart="12.0dip" android:paddingEnd="12.0dip" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="密码" style="@style/Text.Dm.Micro" />
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginBottom="10.0dip">
+            <EditText android:textSize="15.0sp" android:textColor="@color/dm_text_primary" android:id="@id/etPwd" android:background="@drawable/dm_sunken" android:layout_width="0.0dip" android:layout_height="44.0dip" android:layout_weight="1.0" android:inputType="textPassword" android:paddingStart="12.0dip" android:paddingEnd="12.0dip" />
+            <TextView android:gravity="center" android:id="@id/btnShowPwd" android:layout_width="wrap_content" android:layout_height="44.0dip" android:text="显示" android:paddingStart="10.0dip" android:paddingEnd="10.0dip" android:layout_marginStart="8.0dip" style="@style/Text.Dm.Micro" />
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="客户端 ID（留空自动生成）" style="@style/Text.Dm.Micro" />
+        <EditText android:textSize="15.0sp" android:textColor="@color/dm_text_primary" android:textColorHint="@color/dm_text_disabled" android:id="@id/etClientId" android:background="@drawable/dm_sunken" android:layout_width="fill_parent" android:layout_height="44.0dip" android:layout_marginBottom="10.0dip" android:hint="例如 DiP=P1763456789012" android:inputType="text" android:paddingStart="12.0dip" android:paddingEnd="12.0dip" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="接收信息的主题（填车机端的「接收主题」，两边保持一致）" style="@style/Text.Dm.Micro" />
+        <EditText android:textSize="15.0sp" android:textColor="@color/dm_text_primary" android:textColorHint="@color/dm_text_disabled" android:id="@id/etTopicSub" android:background="@drawable/dm_sunken" android:layout_width="fill_parent" android:layout_height="44.0dip" android:layout_marginBottom="10.0dip" android:hint="与车机端接收主题相同" android:inputType="text" android:paddingStart="12.0dip" android:paddingEnd="12.0dip" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="发送信息的主题（填车机端的「发送主题」，两边保持一致）" style="@style/Text.Dm.Micro" />
+        <EditText android:textSize="15.0sp" android:textColor="@color/dm_text_primary" android:textColorHint="@color/dm_text_disabled" android:id="@id/etTopicPub" android:background="@drawable/dm_sunken" android:layout_width="fill_parent" android:layout_height="44.0dip" android:layout_marginBottom="10.0dip" android:hint="与车机端发送主题相同" android:inputType="text" android:paddingStart="12.0dip" android:paddingEnd="12.0dip" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SSL 证书（可选，选择文件或粘贴内容）" style="@style/Text.Dm.Micro" />
+        <TextView android:textSize="15.0sp" android:textColor="@color/dm_text_primary" android:gravity="center_vertical" android:id="@id/sslCrt" android:background="@drawable/dm_sunken" android:layout_width="fill_parent" android:layout_height="44.0dip" android:text="未设置" android:paddingStart="12.0dip" android:paddingEnd="12.0dip" />
+        <LinearLayout android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="8.0dip" android:layout_marginBottom="10.0dip">
+            <TextView android:gravity="center" android:id="@id/btnSelectCert" android:layout_width="0.0dip" android:layout_height="40.0dip" android:text="选择证书文件" android:layout_weight="1.0" style="@style/Widget.Dm.Button.Secondary" />
+            <TextView android:gravity="center" android:id="@id/btnPasteCert" android:layout_width="0.0dip" android:layout_height="40.0dip" android:text="粘贴证书内容" android:layout_weight="1.0" android:layout_marginStart="8.0dip" style="@style/Widget.Dm.Button.Secondary" />
+            <TextView android:gravity="center" android:id="@id/btnViewCert" android:layout_width="0.0dip" android:layout_height="40.0dip" android:text="查看证书" android:layout_weight="1.0" android:layout_marginStart="8.0dip" style="@style/Widget.Dm.Button.Secondary" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="56.0dip">
+            <TextView android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="启用 SSL" android:layout_weight="1.0" style="@style/Text.Dm.Body" />
+            <androidx.appcompat.widget.SwitchCompat android:id="@id/swSsl" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="56.0dip">
+            <TextView android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="启用 MQTT 通道" android:layout_weight="1.0" style="@style/Text.Dm.Body" />
+            <androidx.appcompat.widget.SwitchCompat android:id="@id/swMqtt" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="56.0dip">
+            <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                <TextView android:layout_width="fill_parent" android:layout_height="wrap_content" android:text="切换为中转服务" style="@style/Text.Dm.Body" />
+                <TextView android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="2.0dip" android:text="同一服务器仅能存在一个中转；开启后主页改为显示接入设备与缓存条数" style="@style/Text.Dm.Micro" />
+            </LinearLayout>
+            <androidx.appcompat.widget.SwitchCompat android:id="@id/swCenter" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="56.0dip">
+            <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TCP 接收（车机连本机 5366）" style="@style/Text.Dm.Body" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="车机主动连本机：车况 / 空调 / 胎压 / 截图主通道" style="@style/Text.Dm.Micro" />
+            </LinearLayout>
+            <androidx.appcompat.widget.SwitchCompat android:id="@id/swTcp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="fill_parent" android:layout_height="56.0dip">
+            <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="局域网 UDP 接收（19321）" style="@style/Text.Dm.Body" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="车机没连上 TCP 时的广播回落通道" style="@style/Text.Dm.Micro" />
+            </LinearLayout>
+            <androidx.appcompat.widget.SwitchCompat android:id="@id/swUdp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <TextView android:id="@id/status" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dip" android:text="未连接" style="@style/Text.Dm.Caption" />
+        <TextView android:id="@id/btnSave" android:layout_width="fill_parent" android:layout_height="48.0dip" android:layout_marginTop="12.0dip" android:text="保存并重连" style="@style/Widget.Dm.Button.Primary" />
+        <TextView android:id="@id/btnTest" android:layout_width="fill_parent" android:layout_height="48.0dip" android:layout_marginTop="10.0dip" android:text="测试连接" style="@style/Widget.Dm.Button.Secondary" />
+    </LinearLayout>
+</ScrollView>
