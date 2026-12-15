@@ -4,7 +4,7 @@
 
 ## 0. 项目定位
 
-- 工作目录：`D:\project\ds-h\dl-manager`。目前以本地 Git 仓库管理首版工程基线，初始化分支为 `main`；仅本地提交，不推送。
+- 工作目录：`D:\project\ds-h\dl-manager`。目前以本地 Git 仓库管理首版工程基线，初始化分支为 `main`；默认只做本地提交，任何推送到远程都必须先获得明确批准（见第 9 条）。
 - 当前受控主工程：仓库根目录的独立精简版 Android 工程（Gradle + Kotlin，模块 `app/`，`applicationId = com.qinl.car.slim`），由 `mini-slim/` 提升而来，是现在可改、可构建、可安装的主体。
 - 历史研究对象：安卓 App「byd控车」（`com.zcf.dlmanager`，`versionName 1.26.1211` / `versionCode 28`，minSdk 21 / targetSdk 32）；由原 `com.miktone.dmqtt`「迪联管家」脱壳工程改名，Java 参考源码与部分历史文档仍用原名称。该旧 apktool 工程与参考源码已迁入本机 `work/project/`、`work/src/`、`work/mini-app/` 暂存，由维护者后续手动删除，不再作为受控源码。
 - 产物分层：
@@ -20,7 +20,7 @@
 - Git 当前跟踪仓库根的独立工程（`app/`、`gradle/`、`gradlew`、`gradlew.bat`、`build.gradle`、`settings.gradle`、`gradle.properties`）、`docs/`、`AGENTS.md`、`README.md` 与 `.gitignore`。这些受控源码与文档在工作区和暂存区直接维护。
 - 旧 apktool 工程（`project/`）与 jadx 参考源码（`src/`）已迁出受控树，留在本机 `work/project/`、`work/src/`；若后续需要重新纳入受控，须先把它们移回根目录并同步恢复 `.gitignore` 与文档说明。
 - 构建、回编缓存、临时 dex/APK、日志、截图、抓包、dump、一次性脚本一律写入 `work/`；当前根工程的 Gradle 构建缓存 `app/build/`、`.gradle/`、`.kotlin/` 与 `local.properties` 已被 `.gitignore` 忽略。
-- 每次修改后，只暂存本次需要的代码与文档。提交前核对暂存清单，确保没有 `work/`、`.tools/`、`.venv/`、构建产物、签名材料、设备标识或临时日志。默认仅本地提交，推送须单独确认；`work/bak/` 保留但不进入提交。
+- 每次修改后，只暂存本次需要的代码与文档。提交前核对暂存清单，确保没有 `work/`、`.tools/`、`.venv/`、构建产物、签名材料、设备标识或临时日志。默认仅本地提交，推送须按第 9 条获得明确批准；`work/bak/` 保留但不进入提交。
 
 ## 1. 反编译：用 REA 辅助
 
@@ -115,8 +115,39 @@ java --enable-native-access=ALL-UNNAMED -Xmx4g -cp $jar jadx.cli.JadxCLI -d .\sr
 
 ## 8. 禁止事项
 
-- 不自动 `git push`；首版及后续更新仅本地提交，推送单独确认；不以强制方式改写已有历史。
+- 不自动 `git push`；默认只做本地提交，推送到远程仓库须按第 9 条获得明确批准；不以强制方式改写已有历史。
 - 不把 Cookie / Token / keystore 密码 / 设备标识写进被跟踪的文件或日志。
 - 不对线上接口做批量扫参式暴力探测；一次只动一个变量。
 - 不在 `/system`、`/vendor`、`/data/system` 下留任何改动；不全局关 SELinux；不装常驻注入进程。
 - 不删除、不覆盖原版 APK 副本。
+
+## 9. 提交规则：本地提交 + 版本号末位加一
+
+### 9.1 推送远程：必须明确批准
+
+- **任何情况下都不自动把代码提交到远程仓库。** `git push`（含 `--force`、`--tags`、推分支、推镜像、调 GitHub API 写远端等）都必须先得到我的**明确批准**，默认视为未批准。
+- 我没有明确说「推送 / push / 提交到远程 / 推到 origin」时，只做本地提交，不做任何远程写操作。
+- 推送前先说清楚要推的内容：目标远端、分支、提交列表、是否含 tag，然后等我确认；只推我批准的那一次。
+- 只读的远程操作（`git fetch`、`git log origin/main`、`git remote -v` 等）不受此限制。
+
+### 9.2 默认提交 = 本地提交
+
+- 我说「提交代码」时，默认含义是 `git commit` 到本地当前分支，**不是**推送到远程。
+- 提交前核对 `git status` 与暂存清单，只暂存本次改动，确保没有 `work/`、`.tools/`、`.venv/`、构建产物、签名材料、设备标识或临时日志。
+
+### 9.3 提交时软件版本最后一位默认加一
+
+- **每次提交都必须同时把软件版本号的最后一位数字加一**，并把版本号改动和本次代码改动放在**同一个提交**里，不要分两次提交，也不要先提交后补。
+- 版本号唯一来源是 `app/build.gradle` 的 `defaultConfig`：
+  - `versionName` 的最后一段数字加一，例如 `0.2.0-legacy` → `0.2.1-legacy`（最后一段是数字，`0.2.9-legacy` → `0.2.10-legacy`，进位按数字加一，不是字符替换）。
+  - `versionCode` 同时加一（例如 `2` → `3`）。
+- 前几段不动；不新增段；`-legacy` 这类后缀保留。
+- 同一提交内同步更新 `README.md` 与 `docs/06-精简版mini-slim实现与验收.md` 中写死的当前版本号，保持一致。
+- 历史研究对象（`com.zcf.dlmanager` v1.26.1211 / versionCode 28）的版本号属于历史记录，不随本仓库提交改动。
+- 纯文档、规则类提交同样适用：一次提交 = 版本号加一。
+- 提交前自查（仓库根目录）：
+
+  ```powershell
+  git diff --cached -- app/build.gradle
+  Select-String -Path app\build.gradle -Pattern 'versionName\s+"([^"]+)"|versionCode\s+(\d+)'
+  ```

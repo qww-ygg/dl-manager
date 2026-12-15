@@ -12,7 +12,7 @@
 | 项 | 值 |
 | --- | --- |
 | applicationId | `com.qinl.car.slim` |
-| versionName / versionCode | `0.2.0-legacy` / `2` |
+| versionName / versionCode | `0.2.1-legacy` / `3` |
 | minSdk / targetSdk | 25 / 34 |
 | 构建产物 | `app/build/outputs/apk/debug/app-debug.apk`（debug 签名） |
 | 依赖 | coroutines 1.7.3、okhttp 4.12、zxing 3.5.3、security-crypto 1.1.0-alpha06 |
