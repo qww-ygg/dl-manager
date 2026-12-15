@@ -1,6 +1,6 @@
 # byd控车
 
-仓库根目录现为**独立、自包含**的精简版 Android 工程（Gradle + Kotlin，模块 `app/`，`applicationId = com.qinl.car.slim`，`versionName 0.2.4-legacy` / `versionCode 6`，minSdk 25 / targetSdk 34），由 `mini-slim/` 提升而来，是当前可改、可构建、可安装的主体。详见[精简版实现与验收](docs/06-精简版mini-slim实现与验收.md)。
+仓库根目录现为**独立、自包含**的精简版 Android 工程（Gradle + Kotlin，模块 `app/`，`applicationId = com.qinl.car.slim`，`versionName 0.2.10-legacy` / `versionCode 12`，minSdk 25 / targetSdk 34），由 `mini-slim/` 提升而来，是当前可改、可构建、可安装的主体。详见[精简版实现与验收](docs/06-精简版mini-slim实现与验收.md)。
 
 历史研究对象「byd控车（原迪联管家）」的 apktool 回编工程（`com.zcf.dlmanager`，versionName 1.26.1211 / versionCode 28，minSdk 21 / targetSdk 32）与 jadx 参考源码已迁入本机 `work/project/`、`work/src/`、`work/mini-app/` 暂存，由维护者后续手动删除；本仓库不再跟踪它们。应用已脱百度加固；本仓库只跟踪当前根工程的源码、资源、配置、文档，不提交调试材料与构建产物。
 
@@ -16,7 +16,7 @@
 | `work/` | 本地构建/调试输出、旧工程暂存、备份、签名材料 | **否** |
 | `.tools/`、`.venv/` | 本机工具链与 Python 虚拟环境 | **否** |
 
-当前主工程代码在 `app/src/main/java/com/qinl/car/slim/`（UI、云端、蓝牙、自动判定核等）。工程缓存（`app/build/`、`.gradle/`、`.kotlin/`）、APK/AAB、DEX 归档、日志、抓包、截图、备份和 keystore 不入库。
+当前主工程代码在 `app/src/main/java/com/qinl/car/slim/`（UI、云端、蓝牙、自动判定核等）。工程缓存（根 `build/`、`.gradle/`、`.kotlin/`）、APK/AAB、DEX 归档、日志、抓包、截图、备份和 keystore 不入库。
 
 `work/` 是本地约定目录，不随 Git 检出。新调试材料、构建输出、临时脚本、dump、日志、备份均应放这里，保持根目录与受控源码树干净。
 
@@ -33,7 +33,7 @@ $env:GRADLE_USER_HOME=(Resolve-Path '.\work\gradle-home-run').Path
     --project-prop "android.aapt2FromMavenOverride=D:/project/ds-h/dl-manager/.tools/android-sdk/build-tools/34.0.0/aapt2.exe"
 ```
 
-产物：`app/build/outputs/apk/debug/app-debug.apk`（debug 签名）。更多验收边界与实车待测项见[精简版实现与验收](docs/06-精简版mini-slim实现与验收.md)。
+产物：`build/app/outputs/apk/debug/app-debug.apk`（debug 签名）。更多验收边界与实车待测项见[精简版实现与验收](docs/06-精简版mini-slim实现与验收.md)。
 
 ## 历史工程与本地工作区概览
 

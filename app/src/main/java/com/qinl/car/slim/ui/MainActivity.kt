@@ -9,8 +9,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -19,6 +18,7 @@ import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -42,6 +42,8 @@ import com.qinl.car.slim.core.SlimCore
 import com.qinl.car.slim.state.Channel
 import com.qinl.car.slim.state.SlimStore
 import com.qinl.car.slim.state.SlimParams
+import com.qinl.car.slim.ui.hub.BlePane
+import com.qinl.car.slim.ui.hub.BleState
 import com.qinl.car.slim.ui.hub.HomePane
 import com.qinl.car.slim.ui.hub.MessagePane
 import com.qinl.car.slim.ui.hub.TunePane
@@ -62,18 +64,25 @@ import kotlinx.coroutines.launch
 class MainActivity : Activity() {
     private lateinit var store: SlimStore
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private lateinit var header: TextView
+    private lateinit var headerStatus: TextView
     private lateinit var tabBar: LinearLayout
+    private lateinit var navBar: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var statusBanner: TextView
-    private var tab = Tab.Key
+    private var tab = Tab.Vehicle
     private var core = CoreStatus()
     private var lastQr: String? = null
     private var qrBitmap: Bitmap? = null
     private var savedDraft: SlimParams? = null
     private var legacyDraft: String? = null
     private var homePane: HomePane? = null
+    private lateinit var bleState: BleState
+    private var blePane: BlePane? = null
     private var tunePane: TunePane? = null
+    private lateinit var appHeader: LinearLayout
+    private lateinit var headerMark: TextView
+    private lateinit var appTitle: TextView
+    private lateinit var headerBack: TextView
     private var messagePane: MessagePane? = null
     private var briefLoading = false
     private var briefJob: kotlinx.coroutines.Job? = null
@@ -89,6 +98,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         SlimLog.loadLevel(applicationContext)
         SlimCore.init(applicationContext)
+        bleState = BleState(this)
         BleBinding.factory = { ctx -> MiniBleController(ctx) }
         controller = MiniBleController(this)
         BleBinding.factory = { controller }
@@ -96,7 +106,8 @@ class MainActivity : Activity() {
         journal = OperationJournal(applicationContext)
         controller.onFrameObserved = { _, _ -> Unit } // RSSI 仅取主动读取/读取响应时间，避免重复或旧帧样点。
         controller.onRssiObserved = { at, rssi ->
-            tunePane?.observeRssi(rssi, at)
+            bleState.observeRssi(rssi, at)
+            blePane?.refreshRssi()
         }
         buildRoot()
         scope.launch {
@@ -108,8 +119,9 @@ class MainActivity : Activity() {
                     } else {
                         statusBanner.visibility = View.VISIBLE
                         statusBanner.text = s.error ?: s.message
-                        statusBanner.setBackgroundColor(if (s.error.isNullOrBlank()) OK_BG else WARN_BG)
-                        statusBanner.setTextColor(if (s.error.isNullOrBlank()) OK else WARN)
+                        statusBanner.background = DmUi.roundedRes(this@MainActivity,
+                            if (s.error.isNullOrBlank()) R.color.dm_success_soft else R.color.dm_warning_soft, 10)
+                        statusBanner.setTextColor(DmUi.color(this@MainActivity, if (s.error.isNullOrBlank()) R.color.dm_success else R.color.dm_warning))
                     }
                     val bleKey = "${s.ble.link}|${s.ble.authenticated}|${s.ble.target?.address.orEmpty()}"
                     if (bleKey != lastBleLogKey) {
@@ -159,75 +171,172 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        blePane?.release(); blePane = null
+        tunePane?.release(); tunePane = null
         scope.cancel()
         super.onDestroy()
     }
 
     private fun buildRoot() {
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setBackgroundColor(BG); setPadding(dp(20), dp(28), dp(20), 0)
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(DmUi.color(this@MainActivity, R.color.dm_bg))
         }
-        header = TextView(this).apply { textSize = 26f; setTextColor(INK); typeface = Typeface.DEFAULT_BOLD; text = getString(R.string.app_name) }
-        root.addView(header)
-        root.addView(TextView(this).apply { text = "精简版 · 手动控车"; textSize = 12f; setTextColor(MUTED); setPadding(0, dp(2), 0, dp(14)) })
-        tabBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        root.addView(tabBar, LinearLayout.LayoutParams(MATCH, WRAP))
-        statusBanner = TextView(this).apply { textSize = 12f; setPadding(dp(12), dp(10), dp(12), dp(10)); visibility = View.GONE }
-        root.addView(statusBanner, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        appHeader = headerRow
+        headerBack = DmUi.text(this, "‹", 30f, R.color.dm_text_primary).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, dp(4), dp(3))
+            contentDescription = "返回蓝牙钥匙"
+            visibility = View.GONE
+            isClickable = true
+            isFocusable = true
+            minimumWidth = dp(38)
+            setOnClickListener { handleSettingsBack() }
+        }
+        headerRow.addView(headerBack, LinearLayout.LayoutParams(dp(38), dp(36)))
+        val mark = TextView(this).apply {
+            text = "BYD"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(DmUi.color(this@MainActivity, R.color.dm_surface))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = DmUi.roundedRes(this@MainActivity, R.color.dm_accent, 8)
+        }
+        headerMark = mark
+        headerRow.addView(mark, LinearLayout.LayoutParams(dp(38), dp(30)))
+        appTitle = DmUi.text(this, getString(R.string.app_name), 21f, R.color.dm_text_primary, true).apply {
+            setPadding(dp(8), 0, 0, 0)
+        }
+        headerRow.addView(appTitle, LinearLayout.LayoutParams(0, WRAP, 1f))
+        headerStatus = DmUi.pill(this, "未连接", R.color.dm_text_secondary, R.color.dm_offline_soft).apply {
+            minimumHeight = dp(30)
+            setPadding(dp(10), 0, dp(10), 0)
+        }
+        headerRow.addView(headerStatus, LinearLayout.LayoutParams(WRAP, dp(30)))
+        root.addView(headerRow, LinearLayout.LayoutParams(MATCH, WRAP))
+        statusBanner = TextView(this).apply {
+            textSize = 12f
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            visibility = View.GONE
+        }
+        root.addView(statusBanner, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(4)
+        })
         val scroll = ScrollView(this).apply { isFillViewport = true }
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(14), 0, dp(28)) }
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(6), dp(16), dp(24))
+        }
         scroll.addView(content, ViewGroup.LayoutParams(MATCH, WRAP))
         root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        navBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(DmUi.color(this@MainActivity, R.color.dm_surface))
+            elevation = dp(8).toFloat()
+        }
+        navBar.addView(View(this).apply { setBackgroundColor(DmUi.color(this@MainActivity, R.color.dm_border)) }, LinearLayout.LayoutParams(MATCH, dp(1)))
+        tabBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, dp(6)) }
+        navBar.addView(tabBar, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(navBar, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            v.setPadding(0, insets.systemWindowInsetTop, 0, 0)
+            navBar.setPadding(0, 0, 0, insets.systemWindowInsetBottom)
+            insets
+        }
         setContentView(root)
         buildTabs()
     }
 
-    private enum class Tab(val label: String) {
-        Home("首页"), Key("蓝牙钥匙"), Remote("远程"), Messages("消息"), Settings("设置")
+    private enum class Tab(val label: String, val icon: Int) {
+        Vehicle("车辆", R.drawable.ic_nav_vehicle),
+        Ble("蓝牙", R.drawable.ic_nav_bluetooth),
+        Messages("消息", R.drawable.ic_nav_message),
+        User("用户", R.drawable.ic_nav_user)
     }
 
     private fun buildTabs() {
         tabBar.removeAllViews()
-        Tab.entries.forEach { item ->
-            val tv = TextView(this).apply {
-                text = item.label; textSize = 15f; gravity = Gravity.CENTER
-                setPadding(0, dp(10), 0, dp(10)); isClickable = true
-                setOnClickListener { if (tab != item) { tab = item; render() } }
+        Tab.entries.forEach { entry ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                minimumHeight = dp(52)
+                isClickable = true
+                isFocusable = true
+                contentDescription = entry.label
+                setPadding(0, dp(6), 0, dp(4))
+                setOnClickListener { if (tab != entry) { tab = entry; render() } }
             }
-            tabBar.addView(tv, LinearLayout.LayoutParams(0, WRAP, 1f))
+            val icon = ImageView(this).apply { setImageDrawable(DmUi.icon(this@MainActivity, entry.icon, R.color.dm_text_tertiary, 23)) }
+            val caption = DmUi.text(this, entry.label, 11f, R.color.dm_text_tertiary)
+            caption.gravity = Gravity.CENTER
+            item.addView(icon, LinearLayout.LayoutParams(dp(24), dp(24)))
+            item.addView(caption, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(3) })
+            tabBar.addView(item, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
         paintTabs()
     }
 
     private fun paintTabs() {
         for (i in 0 until tabBar.childCount) {
-            val tv = tabBar.getChildAt(i) as TextView
-            val selected = Tab.entries[i] == tab
-            tv.setTextColor(if (selected) INK else MUTED)
-            tv.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            tv.setBackgroundColor(if (selected) SURFACE else Color.TRANSPARENT)
+            val item = tabBar.getChildAt(i) as LinearLayout
+            val entry = Tab.entries[i]
+            val selected = entry == tab
+            val icon = item.getChildAt(0) as ImageView
+            val caption = item.getChildAt(1) as TextView
+            val tint = if (selected) R.color.dm_accent else R.color.dm_text_tertiary
+            icon.setImageDrawable(DmUi.icon(this, entry.icon, tint, 23))
+            caption.setTextColor(DmUi.color(this, tint))
+            caption.typeface = if (selected) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+            item.isSelected = selected
         }
     }
 
     private fun render() {
         paintTabs()
-        header.text = tab.label
-        content.removeAllViews()
-        if (tab != Tab.Key) {
+        val link = core.ble.link
+        val connected = link == BleLink.Live && core.ble.authenticated
+        headerStatus.text = if (connected) "蓝牙已连接" else linkText(link)
+        val statusFg = if (connected) R.color.dm_success else R.color.dm_text_secondary
+        val statusBg = if (connected) R.color.dm_success_soft else R.color.dm_offline_soft
+        headerStatus.setTextColor(DmUi.color(this, statusFg))
+        headerStatus.background = DmUi.roundedRes(this, statusBg, 999, statusBg)
+        val subSettings = tab == Tab.Ble && bleState.subPage
+        val keepBleSettings = subSettings && tunePane != null && content.childCount > 0
+        if (!keepBleSettings) {
+            content.setPadding(dp(16), dp(6), dp(16), dp(24))
+            content.removeAllViews()
+        }
+        appHeader.visibility = if (tab == Tab.Ble && !subSettings) View.GONE else View.VISIBLE
+        navBar.visibility = if (subSettings) View.GONE else View.VISIBLE
+        headerBack.visibility = if (subSettings) View.VISIBLE else View.GONE
+        headerMark.visibility = if (subSettings) View.GONE else View.VISIBLE
+        headerStatus.visibility = if (subSettings) View.GONE else View.VISIBLE
+        appTitle.text = if (subSettings) "蓝牙设置" else getString(R.string.app_name)
+        if (tab != Tab.Ble) {
+            tunePane?.release(); tunePane = null
+            blePane?.release(); blePane = null
+        }
+        if (tab == Tab.Ble && !subSettings) {
             tunePane?.release(); tunePane = null
         }
         if (tab != Tab.Messages) {
             messagePane?.release(); messagePane = null
         }
         when (tab) {
-            Tab.Home -> renderHome()
-            Tab.Key -> renderBle()
-            Tab.Remote -> renderRemote()
+            Tab.Vehicle -> renderHome()
+            Tab.Ble -> renderBle()
             Tab.Messages -> {
                 val pane = messagePane ?: MessagePane(this) { record(OperationKind.Settings, "清空操作日志", "本机", "成功", "用户确认清空本机记录") }.also { messagePane = it }
                 content.addView(pane.view(core.brief), LinearLayout.LayoutParams(MATCH, WRAP))
             }
-            Tab.Settings -> renderSettings()
+            Tab.User -> renderUser()
         }
         syncAutoPreview()
     }
@@ -256,11 +365,6 @@ class MainActivity : Activity() {
     private fun renderHome() {
         val pane = homePane ?: HomePane(
             activity = this,
-            onAction = { action, args, label ->
-                val argsCopy = args.toMap()
-                val r = SlimCore.sendRemote(action, argsCopy)
-                toast(tone(OperationKind.Command, label, "云端", r, "远程请求：${action.name}"))
-            },
             onRefresh = { requestBrief() },
         ).also { homePane = it }
         pane.render(content, core.brief, SlimCore.hasRemoteAuthorization(), briefLoading)
@@ -282,196 +386,206 @@ class MainActivity : Activity() {
     }
 
     private fun renderBle() {
-        val pane = TunePane(this) {
-            val saved = SlimTuneStore.load(applicationContext)
-            controller.setRssiPeriod(saved.sampleIntervalMs.toLong())
-            record(OperationKind.Settings, "保存调参", "本机", "已落盘",
-                "入口=${saved.rssiEnterDb} dBm，离开=${saved.rssiExitDb} dBm；前台只读预演重新预热，不代表实车动作")
-        }.also { tunePane = it }
-        pane.render(content)
-        lastAutoPreviewKey = null
-        controller.setRssiPeriod(SlimTuneStore.load(applicationContext).sampleIntervalMs.toLong())
-        syncAutoPreview()
-        content.addView(section("当前连接"))
-        renderKey()
+        val st = bleState
+        st.snapshot = core.ble
+        content.setBackgroundColor(DmUi.color(this, R.color.ble_bg))
+        if (!st.subPage) {
+            tunePane?.release()
+            tunePane = null
+            val pane = blePane ?: BlePane(this, st).also { blePane = it }
+            pane.render(content, bleHost)
+            lastAutoPreviewKey = null
+            syncAutoPreview()
+            controller.setRssiPeriod(st.saved.sampleIntervalMs.toLong())
+            bindBle()
+            return
+        }
+        blePane?.release()
+        blePane = null
+        content.setPadding(dp(16), dp(8), dp(16), dp(10))
+        val existing = tunePane
+        if (existing == null || content.childCount == 0) {
+            existing?.release()
+            val pane = TunePane(this, st) {
+                controller.setRssiPeriod(st.saved.sampleIntervalMs.toLong())
+                record(OperationKind.Settings, "保存调参", "本机", "已落盘",
+                    "入口=${st.saved.rssiEnterDb} dBm，离开=${st.saved.rssiExitDb} dBm；前台只读预演重新预热，不代表实车动作")
+            }
+            tunePane = pane
+            pane.render(content, forceRebuild = true)
+            lastAutoPreviewKey = null
+            syncAutoPreview()
+        }
+    }
+
+    private val bleHost get() = BlePane.Host(
+        onConnect = { requestBle() },
+        onDisconnect = { controller.disconnect() },
+        onOpenSettings = {
+            bleState.subPage = true
+            render()
+        },
+        onAuthorize = { startQr() },
+        onRefreshAuth = { scope.launch { if (refreshCore()) toast("授权材料已更新") else toast("刷新未确认，请看顶部提示") } },
+        onRemoveAuth = { confirmRemoveAuthorization() },
+        onConfigChanged = { config, label ->
+            controller.setRssiPeriod(config.sampleIntervalMs.toLong())
+            record(OperationKind.Settings, label, "本机", "已保存",
+                "入口=${config.rssiEnterDb} dBm，离开=${config.rssiExitDb} dBm，通道=${config.mode.storageValue}")
+            lastAutoPreviewKey = null
+            syncAutoPreview()
+            bindBle()
+        },
+        onInvalidConfig = { reason -> toast(reason) },
+        onChanged = { lastAutoPreviewKey = null; syncAutoPreview(); bindBle() },
+        vehicleLabel = { vehicleLabel() },
+        authorized = { bluetoothAuthorized() },
+    )
+
+    private fun handleSettingsBack() {
+        if (tab != Tab.Ble || !bleState.subPage) return
+        if (bleState.dirty) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("放弃未保存的改动？")
+                .setMessage("蓝牙参数还有未保存的草稿，返回后会丢失。")
+                .setNegativeButton("继续编辑", null)
+                .setPositiveButton("放弃并返回") { _, _ ->
+                    bleState.discardDraft()
+                    leaveSettings()
+                }
+                .show()
+        } else {
+            leaveSettings()
+        }
+    }
+
+    private fun leaveSettings() {
+        tunePane?.release()
+        tunePane = null
+        bleState.subPage = false
+        render()
+    }
+
+    @Deprecated("Activity back navigation")
+    override fun onBackPressed() {
+        if (tab == Tab.Ble && bleState.subPage) handleSettingsBack() else super.onBackPressed()
+    }
+
+    private fun bluetoothAuthorized(): Boolean =
+        core.auth.hasDk || core.auth.hasLegacyPassword
+
+    private fun vehicleLabel(): String {
+        val b = core.brief?.brief
+        val model = (b?.get("model") as? String)?.trim().orEmpty()
+        val plate = (b?.get("plate") as? String)?.trim().orEmpty()
+        val text = when {
+            model.isNotEmpty() && plate.isNotEmpty() -> "$model · $plate"
+            model.isNotEmpty() -> model
+            plate.isNotEmpty() -> plate
+            core.auth.targetName.isNotBlank() -> core.auth.targetName.trim()
+            else -> if (bluetoothAuthorized()) "已保存钥匙的车辆" else "尚未授权车辆"
+        }
+        return text
+    }
+
+    private fun bindBle() {
+        bleState.snapshot = core.ble
+        bleState.updatePreview(bleState.saved, bluetoothAuthorized(),
+            foreground && core.ble.link == BleLink.Live && core.ble.authenticated)
+        blePane?.bind(core.ble, bluetoothAuthorized(), vehicleLabel(), foreground && store.state.value.core.wired)
     }
 
     /** 仅传入已认证前台 GATT、真实授权与磁盘配置；草稿不进入预演。 */
     private fun syncAutoPreview() {
-        val pane = tunePane ?: return
-        if (tab != Tab.Key || !foreground) return
-        val config = SlimTuneStore.load(applicationContext)
-        val authorized = core.auth.hasDk || core.auth.hasLegacyPassword
+        if (tab != Tab.Ble) return
+        val config = bleState.saved
+        val authorized = bluetoothAuthorized()
         val svc = controller.snapshot.value
         val live = foreground && svc.link == BleLink.Live && svc.authenticated
         val key = "$config|$authorized|$live"
         if (key != lastAutoPreviewKey) {
             lastAutoPreviewKey = key
-            pane.updatePreview(config, authorized, live)
+            bleState.updatePreview(config, authorized, live)
         }
+        blePane?.bind(svc, authorized, vehicleLabel(), foreground && store.state.value.core.wired)
     }
 
-    private fun renderKey() {
-        val s = core.ble
-        val authorized = store.state.value.core.wired
-        val family = when (core.auth.family.lowercase()) {
-            "legacy" -> "老协议（老钥匙）"
-            "dk" -> "DK（新协议）"
-            else -> "尚无钥匙材料"
-        }
-        val legacy = core.auth.family.lowercase() != "dk"
-        content.addView(section("数字钥匙"))
-        content.addView(row("当前模式", family))
-        content.addView(row("车机 MAC", core.auth.targetMac.ifBlank { "尚未取得" }))
-        if (legacy) {
-            content.addView(row("老钥匙认证", if (core.ble.authenticated && core.ble.link == BleLink.Live) "握手通过" else "未通过"))
-            content.addView(row("认证身份", if (core.ble.authenticated) "本机已选车主" else "尚未确定"))
-            addNote("老钥匙仅使用协议下发的材料。手机号、口令保存在本机加密存储；控车帧由原厂 JNI 生成。", MUTED)
-            val stored = CredentialManager.get(CredentialManager.BLE_WATCH_PHONE).trim()
-            val phone = field("老协议车主手机号（11 位）", legacyDraft ?: stored, InputType.TYPE_CLASS_PHONE)
-            content.addView(phone.first)
-            content.addView(btn("保存车主手机号") {
-                val real = phone.second.text.toString().filter(Char::isDigit)
-                when {
-                    real.length != 11 || real[0] != '1' -> toast("请输入完整的 11 位车主手机号")
-                    core.auth.phase == com.qinl.car.slim.cloud.CloudAuthState.Phase.POLLING_QR ->
-                        toast("扫码尚在进行，完成后再保存手机号")
-                    else -> {
-                        // 修改车主身份时必须清理旧身份的口令与 MAC 绑定，防止新旧身份混用。
-                        if (real != stored) {
-                            CredentialManager.put(CredentialManager.BLE_WATCH_PHONE_CANDS, "")
-                            CredentialManager.put(CredentialManager.BLE_WATCH_PWD, "")
-                            CredentialManager.remove(CredentialManager.BLE_DK_KEY)
-                            CredentialManager.remove(CredentialManager.BLE_AUTH_PROTO_STATE)
-                            CredentialManager.remove(CredentialManager.BLE_AUTH_PROTO)
-                            CredentialManager.put(CredentialManager.BLE_AUTH_PROTO, "0")
-                            CredentialManager.put(CredentialManager.BLE_CAR_FAMILY, "legacy")
-                        }
-                        CredentialManager.put(CredentialManager.BLE_WATCH_PHONE, real)
-                        legacyDraft = null
-                        SlimCore.refreshState()
-                        controller.disconnect()
-                        if (real != stored) toast("车主手机号已保存；请重新扫码取得此身份的口令") else toast("已保存车主手机号")
-                    }
-                }
-            })
-            val pwdOk = core.auth.hasLegacyPassword
-            val phoneOk = core.auth.hasDk.not() && credPhoneOk()
-            val legacyReady = !core.auth.hasDk && pwdOk && phoneOk
-            content.addView(btn("重新读取授权材料") { scope.launch { toast(if (refreshCore()) "授权材料已读取" else "暂未读取到完整材料，请查看提示") } })
-            content.addView(btn("清除老钥匙材料") {
-                if (core.qrPending) { toast("请先等待或取消本轮扫码") }
-                else {
-                    legacyDraft = null
-                    controller.disconnect()
-                    clearLegacyMaterial()
-                    SlimCore.refreshState()
-                    toast("老钥匙材料已清除；已保存的车主手机号保留")
-                }
-            })
-            if (!legacyReady) addNote(if (!phoneOk) "还缺车主手机号。请手填或完成老协议扫码授权。" else "还缺口令。请完成老协议扫码授权，成功后再连接。", WARN)
-            else addNote("材料和车机地址已取得，可尝试手动连接。本机以原厂 PWD 握手为准，实车结果见状态。", OK)
-        } else {
-            addNote("当前为 DK 新协议。老协议车辆请先完成扫码取得对应授权材料。", MUTED)
-        }
-        content.addView(section("车辆状态"))
-        content.addView(row("车锁", "待接入位域解码"))
-        content.addView(row("蓝牙链路", linkText(s.link)))
-        content.addView(row("车机认证", if (s.authenticated) "已通过" else "未建立"))
-        content.addView(row("自动感应", "未启用"))
-        content.addView(row("车机帧", if (s.lastFrameAtMs == 0L) "尚未收到" else ago(s.lastFrameAtMs)))
-        s.target?.address?.let { content.addView(row("目标蓝牙地址", it)) }
-        s.lastError?.takeIf { it.isNotBlank() }?.let { addNote(it, WARN) }
-
-        val connecting = s.link == BleLink.Connecting || s.link == BleLink.Authenticating || s.link == BleLink.Scanning
-        val live = s.link == BleLink.Live && s.authenticated
-        val active = s.link != BleLink.Idle && s.link != BleLink.Off && s.link != BleLink.Failed && s.link != BleLink.Unsupported
-        content.addView(section("蓝牙连接"))
-        content.addView(btn(if (active) "断开蓝牙" else "连接车辆") {
-            if (active) controller.disconnect() else requestBle()
-        })
-        addNote("依据授权材料选择老 PWD 或 DK 握手。点击连接车辆才建 GATT；写入成功不代表车辆已执行，车机受理和实际车况以回执为准。", MUTED)
-
-        content.addView(section("蓝牙操作"))
-        if (!live) addNote("连接并认证通过后可用。按钮只下发一次，实际执行以车辆状态和回执为准。", MUTED)
-        for ((a, label) in listOf(MiniAction.Unlock to "解锁", MiniAction.Lock to "上锁", MiniAction.Find to "寻车", MiniAction.Flash to "双闪")) {
-            content.addView(btn(label, authorized && live) { toast(sendLocal(a)) })
-        }
-        addNote(if (s.rssiDbm != null) "最近 GATT 读取 RSSI：${s.rssiDbm} dBm（仅观察）" else "RSSI 尚未读到；连接认证后按帧读取，曲线只显示真实值。", MUTED)
-        content.addView(btn("切到后台并停止蓝牙", enabled = active) {
-            controller.disconnect()
-            moveTaskToBack(true)
-        })
-        stateEvent(store.state.value.lastEvent)
-        addNote("当前不提供近场自动解锁/落锁及后台常驻；本按钮仅退到后台并停止蓝牙，不做后台自动重连。切到其他应用时停止本页蓝牙，手动扫码轮询由内核继续。", MUTED)
+    private fun confirmRemoveAuthorization() {
+        if (core.qrPending) { toast("请先等待或取消本轮扫码"); return }
+        if (!bluetoothAuthorized()) { toast("本机没有可移除的蓝牙钥匙材料"); return }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("移除本机授权？")
+            .setMessage("会断开当前蓝牙连接并清除本机保存的蓝牙钥匙、云端会话和车机绑定，保留本机调参配置。下次控车前需要重新扫码授权。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("移除") { _, _ ->
+                controller.disconnect()
+                clearLegacyMaterial()
+                CredentialManager.put(CredentialManager.BLE_WATCH_PHONE, "")
+                CredentialManager.put(CredentialManager.BLE_WATCH_PHONE_CANDS, "")
+                CredentialManager.put(CredentialManager.BLE_KEY_NO_FP, "")
+                CredentialManager.put(CredentialManager.BLE_KEY_NO, "0")
+                CredentialManager.remove(CredentialManager.BLE_WATCH_MAC)
+                CredentialManager.remove(CredentialManager.BLE_WATCH_VIN)
+                CredentialManager.remove(CredentialManager.BLE_WATCH_USER_ID)
+                CredentialManager.remove(CredentialManager.BLE_WATCH_IMEI)
+                CredentialManager.remove(CredentialManager.BLE_TARGET_MAC)
+                CredentialManager.remove(CredentialManager.BLE_TARGET_NAME)
+                com.qinl.car.slim.cloud.legacy.WatchQrService.clearSession()
+                SlimCore.refreshState()
+                record(OperationKind.Settings, "移除本机授权", "本机", "已清除", "已清除本机蓝牙钥匙材料与会话")
+                render()
+                toast("本机授权材料已移除，请重新扫码")
+            }
+            .show()
     }
-
-    private fun renderRemote() {
+    private fun renderUser() {
         val st = core.auth
         val authOk = SlimCore.hasRemoteAuthorization()
-        content.addView(section("扫码授权"))
-        content.addView(row("授权", authLabel()))
-        content.addView(row("钥匙类型", when (st.family.lowercase()) { "dk" -> "DK 新钥匙"; "legacy" -> "老钥匙（仅云端）"; else -> "尚未取得" }))
-        if (st.hasDk) content.addView(row("DK 指纹", st.dkFingerprint.ifBlank { "未记录" }))
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(DmUi.color(this@MainActivity, R.color.dm_accent_top), DmUi.color(this@MainActivity, R.color.dm_accent_bottom)))
+                .apply { cornerRadius = dp(18).toFloat() }
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+        }
+        val b = core.brief?.brief
+        card.addView(DmUi.text(this, (b?.get("model") as? String)?.takeIf { it.isNotBlank() } ?: "我的车辆", 22f,
+            R.color.dm_surface, true))
+        card.addView(DmUi.text(this, (b?.get("plate") as? String)?.takeIf { it.isNotBlank() } ?: "完成扫码授权后查看云端车况",
+            13f, R.color.dm_surface).apply { alpha = 0.88f; setPadding(0, dp(5), 0, 0) })
+        card.addView(DmUi.pill(this, authLabel(), R.color.dm_accent_text, R.color.dm_key_bg).apply {
+            setPadding(dp(10), 0, dp(10), 0)
+        }, LinearLayout.LayoutParams(WRAP, dp(32)).apply { topMargin = dp(12) })
+        content.addView(card, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val authCard = DmUi.card(this)
+        authCard.addView(DmUi.text(this, "扫码授权", 17f, R.color.dm_text_primary, true))
+        authCard.addView(DmUi.text(this, "使用比亚迪官方 App 扫码确认；授权材料仅保存在本机。", 12f,
+            R.color.dm_text_tertiary).apply { setPadding(0, dp(5), 0, dp(10)) })
+        authCard.addView(kv("当前授权", authLabel()))
+        authCard.addView(kv("钥匙类型", when (st.family.lowercase()) { "dk" -> "DK 新钥匙"; "legacy" -> "老钥匙（仅云端）"; else -> "尚未取得" }))
+        if (st.hasDk) authCard.addView(kv("DK 指纹", st.dkFingerprint.ifBlank { "未记录" }))
         core.qr?.let { png ->
             if (lastQr != png) showQr(png)
-            qrBitmap?.let { bitmap -> content.addView(ImageView(this).apply { setImageBitmap(bitmap); adjustViewBounds = true; contentDescription = "扫码授权二维码" }, LinearLayout.LayoutParams(MATCH, dp(280))) }
+            qrBitmap?.let { bitmap -> authCard.addView(ImageView(this).apply {
+                setImageBitmap(bitmap); adjustViewBounds = true; contentDescription = "扫码授权二维码"
+                setPadding(dp(8), dp(8), dp(8), dp(8)); setBackgroundColor(android.graphics.Color.WHITE)
+            }, LinearLayout.LayoutParams(MATCH, dp(250)).apply { topMargin = dp(10) }) }
         }
-        if (!core.qrPending) content.addView(btn("获取授权") { startQr() })
-        else content.addView(btn("取消扫码") { cancelQr() })
-        if (core.qrPending && core.qr == null) addNote(core.error ?: core.message?.takeIf { it.isNotBlank() && it != "已取消扫码" } ?: "正在准备加密通道并等待云端返回二维码…", MUTED)
-        else if (core.qr != null) addNote("切到同机比亚迪官方 App 扫码确认时，本应用会在后台继续轮询；手动取消、授权完成或失败后停止。不要先从最近任务划掉本应用；部分系统可能进一步限制后台。二维码有效期以官方服务为准。", MUTED)
-        if (authOk) content.addView(btn("刷新授权材料") {
+        if (!core.qrPending) authCard.addView(btn("获取授权", primary = true) { startQr() })
+        else authCard.addView(btn("取消扫码") { cancelQr() })
+        val qrHint = when {
+            core.qrPending && core.qr == null -> core.error ?: core.message?.takeIf { it.isNotBlank() && it != "已取消扫码" } ?: "正在准备加密通道并等待云端返回二维码…"
+            core.qr != null -> "切到同机比亚迪官方 App 扫码确认时，本应用会在后台继续轮询；手动取消、授权完成或失败后停止。不要先从最近任务划掉本应用；部分系统可能进一步限制后台。二维码有效期以官方服务为准。"
+            else -> null
+        }
+        qrHint?.let { addNote(it, MUTED) }
+        if (authOk) authCard.addView(btn("刷新授权材料") {
             scope.launch { if (refreshCore()) toast("授权材料已更新") else toast("刷新未确认，请看顶部提示") }
         })
         addNote("只接入扫码授权和静默刷新。账号密码登录未接入；不把静默刷新当成新的扫码授权。", MUTED)
+        content.addView(authCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) })
 
-        content.addView(section("远程车控"))
-        if (!authOk) addNote("请先完成扫码授权取得可用的云端会话。", MUTED)
-        else addNote("向原车云发起动作；云端受理不等同于车辆执行。请以车辆实际状态为准，无受理答复时重试前先核对车况。", MUTED)
-        for ((a, label) in listOf(MiniAction.ClimateOn to "空调开", MiniAction.ClimateOff to "空调关", MiniAction.Lock to "远程上锁", MiniAction.Unlock to "远程解锁", MiniAction.Find to "远程寻车", MiniAction.Flash to "远程双闪")) {
-            content.addView(btn(label, authOk) { toast(sendRemote(a)) })
-        }
-        addNote("云端空调仅提供开关；暂未提供温度与风量输入。自动感应与后台服务尚未接入。", MUTED)
-    }
-
-    private fun renderSettings() {
-        val params = savedDraft ?: SlimParams("", "", "").also { savedDraft = it }
-        content.addView(section("原生版边界"))
-        content.addView(row("当前通道", when (store.state.value.core.channel) { Channel.Ble -> "蓝牙"; Channel.Cloud -> "云端"; Channel.None -> "无" }))
-        content.addView(row("自动感应", "未启用"))
-        addNote("独立工程不加载旧 MQTT、HUD、通知监听、桌面组件、悬浮窗或后台常驻。此页只保留设置框架。", MUTED)
-        addNote("扫码、老协议 PWD 与 DK 连接、四项手动控件已接线；真机、实账号和实车回归待验证。")
-        content.addView(section("本机偏好（预留）"))
-        val vin = field("VIN", params.vin, InputType.TYPE_CLASS_TEXT)
-        val pin = field("控制 PIN", params.controlPin, InputType.TYPE_NUMBER_VARIATION_PASSWORD)
-        val endpoint = field("服务端点", params.endpoint, InputType.TYPE_TEXT_VARIATION_URI)
-        content.addView(vin.first); content.addView(pin.first); content.addView(endpoint.first)
-        content.addView(btn("保存到本机") {
-            val next = SlimParams(vin.second.text.toString().trim(), pin.second.text.toString().trim(), endpoint.second.text.toString().trim())
-            savedDraft = next
-            store.saveParams(next)
-            record(OperationKind.Settings, "保存偏好草稿", "本机", "仅保存", "VIN/PIN/服务端点草稿不参与当前请求，不写操作日志值")
-            toast("仅保存本机偏好；当前请求不读取这些字段")
-        })
-        addNote("这些预留值不覆盖云端授权、不改变请求端点，也不上传。", MUTED)
-        content.addView(section("诊断日志"))
-        content.addView(row("日志级别", SlimLog.minLevel.label))
-        content.addView(row("内存缓冲", "${SlimLog.size()} 条 · 不落盘，重启清空"))
-        for (level in listOf(SlimLog.Level.DEBUG, SlimLog.Level.INFO, SlimLog.Level.WARN, SlimLog.Level.ERROR)) {
-            content.addView(btn("切到「${level.label}」(${level.name})") {
-                SlimLog.saveLevel(applicationContext, level)
-                toast("日志级别已设为 ${level.label}")
-                render()
-            })
-        }
-        content.addView(btn("复制全部日志") { copyLog() })
-        content.addView(btn("分享日志") { shareLog() })
-        content.addView(btn("清空日志") { SlimLog.clear(); toast("日志已清空"); render() })
-        addNote("日志同时写入系统 logcat（adb logcat -s SlimLog WatchApi WatchCloud 可抓）。要给我完整现场：先切「详细(DEBUG)」→ 复现问题 → 复制或分享日志。内容只在本机内存，不上传、不落盘。", MUTED)
-        content.addView(section("关于"))
-        content.addView(row("包名", packageName))
-        content.addView(row("版本", "0.2.0-legacy (2)"))
     }
 
     private fun startQr() {
@@ -614,43 +728,67 @@ class MainActivity : Activity() {
         if (!event.isNullOrBlank()) addNote(event, MUTED)
     }
 
-    private fun section(title: String): TextView = TextView(this).apply {
-        text = title; textSize = 13f; setTextColor(MUTED); typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(18), 0, dp(6))
+    private fun section(title: String): TextView = DmUi.text(this, title, 14f, R.color.dm_accent_text, true).apply {
+        setPadding(dp(2), dp(18), 0, dp(8))
+    }
+
+    private fun kv(label: String, value: String): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val line = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, dp(10))
+            addView(DmUi.text(this@MainActivity, label, 13f, R.color.dm_text_tertiary), LinearLayout.LayoutParams(WRAP, WRAP))
+            addView(DmUi.text(this@MainActivity, value, 13f, R.color.dm_text_primary, true).apply { gravity = Gravity.END },
+                LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(12) })
+        }
+        addView(line, LinearLayout.LayoutParams(MATCH, WRAP))
+        addView(View(this@MainActivity).apply { setBackgroundColor(DmUi.color(this@MainActivity, R.color.dm_border)) },
+            LinearLayout.LayoutParams(MATCH, dp(1)))
     }
 
     private fun row(label: String, value: String): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL; setPadding(dp(14), dp(12), dp(14), dp(12)); setBackgroundColor(SURFACE)
-        addView(TextView(this@MainActivity).apply { text = label; textSize = 14f; setTextColor(MUTED) }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        addView(TextView(this@MainActivity).apply { text = value; textSize = 14f; setTextColor(INK); gravity = Gravity.END; setPadding(0, 0, 0, 0) })
-        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(1) }
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        background = DmUi.roundedRes(this@MainActivity, R.color.dm_key_bg, 10, R.color.dm_border)
+        addView(DmUi.text(this@MainActivity, label, 13f, R.color.dm_text_tertiary), LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(DmUi.text(this@MainActivity, value, 13f, R.color.dm_text_primary, true).apply { gravity = Gravity.END },
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8) })
+        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) }
     }
 
-    private fun btn(label: String, enabled: Boolean = true, action: () -> Unit): Button = Button(this).apply {
-        text = label; isEnabled = enabled; setOnClickListener { action() }
-        setTextColor(INK); setBackgroundColor(SURFACE); textSize = 14f
-        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
-    }
+    private fun btn(label: String, enabled: Boolean = true, primary: Boolean = false, action: () -> Unit): Button =
+        DmUi.actionButton(this, label, primary, enabled, action).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
+            textSize = 14f
+        }
 
-    private fun addNote(text: String, color: Int = MUTED) {
-        content.addView(TextView(this).apply {
-            this.text = text; textSize = 12f; setTextColor(color); setLineSpacing(dp(2).toFloat(), 1f); setPadding(dp(4), dp(10), dp(4), dp(2))
-        })
+    private fun addNote(text: String, color: Int) {
+        val semantic = when (color) {
+            OK -> R.color.dm_success
+            WARN -> R.color.dm_warning
+            else -> R.color.dm_text_tertiary
+        }
+        content.addView(DmUi.text(this, text, 12f, semantic).apply {
+            setPadding(dp(2), dp(8), dp(2), dp(2))
+        }, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
     private fun field(label: String, value: String, type: Int): Pair<View, EditText> {
-        val wrap = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(SURFACE)
-            this.layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(1) }
-            addView(TextView(this@MainActivity).apply { text = label; textSize = 12f; setTextColor(MUTED) })
+        val wrap = DmUi.card(this, 14).apply {
+            this.layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
+            addView(DmUi.text(this@MainActivity, label, 12f, R.color.dm_text_tertiary))
         }
         val input = EditText(this).apply {
-            setText(value); inputType = type; textSize = 14f; setTextColor(INK); setHintTextColor(MUTED)
-            setPadding(0, dp(4), 0, 0); background = null; isSingleLine = true
+            setText(value); inputType = type; textSize = 14f
+            setTextColor(DmUi.color(this@MainActivity, R.color.dm_text_primary))
+            background = null; isSingleLine = true; includeFontPadding = false
+            setPadding(0, dp(4), 0, dp(2))
         }
         wrap.addView(input, LinearLayout.LayoutParams(MATCH, WRAP))
         return wrap to input
     }
-
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -658,13 +796,8 @@ class MainActivity : Activity() {
         private const val REQUEST_NEARBY = 4271
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
-        private const val BG = 0xFFF4F6F9.toInt()
-        private const val SURFACE = 0xFFFFFFFF.toInt()
-        private const val INK = 0xFF111827.toInt()
+        private const val OK = 0xFFFFFFFF.toInt()
+        private const val WARN = 0xFFFFFFFE.toInt()
         private const val MUTED = 0xFF6B7280.toInt()
-        private const val OK = 0xFF15803D.toInt()
-        private const val OK_BG = 0xFFECFDF5.toInt()
-        private const val WARN = 0xFF92400E.toInt()
-        private const val WARN_BG = 0xFFFEF3C7.toInt()
     }
 }

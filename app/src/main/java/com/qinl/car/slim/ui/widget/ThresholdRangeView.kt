@@ -64,19 +64,19 @@ class ThresholdRangeView @JvmOverloads constructor(
     private fun sp(v: Float): Float = v * resources.displayMetrics.scaledDensity
 
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFE5E7EB")
+        color = Color.parseColor("#FFCED9EA")
         style = Paint.Style.FILL
     }
     private val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFBFDBFE")
+        color = Color.parseColor("#FFE3E8EE")
         style = Paint.Style.FILL
     }
     private val enterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF1F6FEB")
+        color = Color.parseColor("#FFF6C392")
         style = Paint.Style.FILL
     }
     private val exitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF6B7280")
+        color = Color.parseColor("#FFE18DE6")
         style = Paint.Style.FILL
     }
     private val lockedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -89,19 +89,18 @@ class ThresholdRangeView @JvmOverloads constructor(
         strokeWidth = dp(2f)
     }
     private val exitLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF374151")
-        textSize = sp(13f)
-        textAlign = Paint.Align.LEFT
+        color = Color.parseColor("#0020252B")
+        textSize = sp(1f)
     }
-    private val enterLabelPaint = Paint(exitLabelPaint).apply { color = Color.parseColor("#FF1F6FEB") }
+    private val enterLabelPaint = Paint(exitLabelPaint)
     private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#FF9CA3AF")
         textSize = sp(10f)
         textAlign = Paint.Align.CENTER
     }
 
-    private val thumbRadius = dp(9f)
-    private val trackHalfHeight = dp(3f)
+    private val thumbRadius = dp(11f)
+    private val trackHalfHeight = dp(2.5f)
     private val rect = RectF()
 
     init {
@@ -110,6 +109,14 @@ class ThresholdRangeView @JvmOverloads constructor(
         // 构造时同步一次进程级会话锁，避免控件与存储各说各话；只读内存，不读写磁盘。
         locked = com.qinl.car.slim.config.SlimTuneStore.isSliderLocked()
         updateContentDescription()
+    }
+
+    /** 把允许的物理范围收窄到配置模型范围；默认仍是 [-100, -30]。 */
+    fun setConfigBounds(minDb: Int, maxDb: Int, minSeparationDb: Int) {
+        this.minDb = minDb.coerceAtLeast(MIN_DB)
+        this.maxDb = maxDb.coerceAtMost(MAX_DB)
+        this.minSeparationDb = minSeparationDb.coerceAtLeast(MIN_SEPARATION_DB)
+        setRange(exitDbValue, enterDbValue)
     }
 
     /** 当前「离开」阈值（dBm，偏弱）。 */
@@ -187,7 +194,7 @@ class ThresholdRangeView @JvmOverloads constructor(
         return (minDb + frac * (maxDb - minDb)).roundToInt()
     }
 
-    private val trackCenterY get() = paddingTop + dp(34f)
+    private val trackCenterY get() = paddingTop + dp(24f)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = resolveSize(dp(280f).toInt() + paddingLeft + paddingRight, widthMeasureSpec)
@@ -213,22 +220,7 @@ class ThresholdRangeView @JvmOverloads constructor(
         rect.set(exitX, cy - trackHalfHeight, enterX, cy + trackHalfHeight)
         canvas.drawRoundRect(rect, trackHalfHeight, trackHalfHeight, activePaint)
 
-        // 顶部数值标签：左侧「离开」，右侧「进入」；始终左右分列，不会随滑块移动而重叠或出界。
-        val labelY = paddingTop + dp(15f)
-        canvas.drawText("离开 ${exitDbValue} dBm", paddingLeft + dp(2f), labelY, exitLabelPaint)
-        enterLabelPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("进入 ${enterDbValue} dBm", width - paddingRight - dp(2f), labelY, enterLabelPaint)
-
-        // 刻度（-100、-90 … -30）
-        val tickBaseline = height - paddingBottom - dp(6f)
-        var tick = minDb
-        while (tick <= maxDb) {
-            canvas.drawText(tick.toString(), dbToX(tick).coerceIn(
-                paddingLeft + tickPaint.measureText("-100") / 2f,
-                width - paddingRight - tickPaint.measureText("-100") / 2f,
-            ), tickBaseline, tickPaint)
-            tick += 10
-        }
+        // 当前阈值由卡片上方的文本展示；滑条只保留双柄与轨道，避免重复标签挤占高度。
 
         // 滑块：被选中的最后画，处于最上层并带外环。
         val exitColor = if (locked) lockedPaint else exitPaint
@@ -244,8 +236,11 @@ class ThresholdRangeView @JvmOverloads constructor(
 
     private fun drawThumb(canvas: Canvas, x: Float, cy: Float, color: Paint, emphasized: Boolean) {
         canvas.drawCircle(x, cy, thumbRadius, color)
-        canvas.drawCircle(x, cy, thumbRadius - ringPaint.strokeWidth / 2f, ringPaint)
-        if (emphasized) canvas.drawCircle(x, cy, thumbRadius + dp(3f), ringPaint)
+        if (emphasized) {
+            ringPaint.color = Color.parseColor("#3320252B")
+            canvas.drawCircle(x, cy, thumbRadius + dp(3f), ringPaint)
+            ringPaint.color = Color.WHITE
+        }
     }
 
     // ---- 触摸 ----

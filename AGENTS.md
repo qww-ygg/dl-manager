@@ -18,7 +18,7 @@
 - `.gitignore` 位于仓库根目录。`work/`、`.tools/`、`.venv/` 整树忽略；后者两棵目录不随提交分发，按本机工具和依赖恢复。
 - Git 当前跟踪仓库根的独立工程（`app/`、`gradle/`、`gradlew`、`gradlew.bat`、`build.gradle`、`settings.gradle`、`gradle.properties`）、`docs/`、`AGENTS.md`、`README.md` 与 `.gitignore`。这些受控源码与文档在工作区和暂存区直接维护。
 - 旧 apktool 工程（`project/`）与 jadx 参考源码（`src/`）已迁出受控树，留在本机 `work/project/`、`work/src/`；若后续需要重新纳入受控，须先把它们移回根目录并同步恢复 `.gitignore` 与文档说明。
-- 构建、回编缓存、临时 dex/APK、日志、截图、抓包、dump、一次性脚本一律写入 `work/`；当前根工程的 Gradle 构建缓存 `app/build/`、`.gradle/`、`.kotlin/` 与 `local.properties` 已被 `.gitignore` 忽略。
+- 构建、回编缓存、临时 dex/APK、日志、截图、抓包、dump、一次性脚本一律写入 `work/`；当前根工程的 Gradle 构建缓存 `build/`（根目录，由根 `build.gradle` 的 `allprojects { layout.buildDirectory = ... }` 统一指定）、`.gradle/`、`.kotlin/` 与 `local.properties` 已被 `.gitignore` 忽略。
 - 每次修改后，只暂存本次需要的代码与文档。提交前核对暂存清单，确保没有 `work/`、`.tools/`、`.venv/`、构建产物、签名材料、设备标识或临时日志。默认仅本地提交，推送须按第 9 条获得明确批准；`work/bak/` 保留但不进入提交。
 
 ## 1. 反编译：用 REA 辅助
@@ -160,5 +160,5 @@ java --enable-native-access=ALL-UNNAMED -Xmx4g -cp $jar jadx.cli.JadxCLI -d .\sr
 - 构建后核验 APK 内版本号（仓库根目录）：
 
   ```powershell
-  & "$env:ANDROID_HOME\build-tools\<版本>\aapt.exe" dump badging app\build\outputs\apk\debug\app-debug.apk | Select-String "versionName|versionCode"
+  & "$env:ANDROID_HOME\build-tools\<版本>\aapt.exe" dump badging build\app\outputs\apk\debug\app-debug.apk | Select-String "versionName|versionCode"
   ```

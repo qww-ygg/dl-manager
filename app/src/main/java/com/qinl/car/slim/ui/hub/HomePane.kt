@@ -10,6 +10,7 @@ import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
@@ -18,6 +19,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.qinl.car.slim.cloud.CloudBrief
 import com.qinl.car.slim.core.MiniAction
+import com.qinl.car.slim.R
+import com.qinl.car.slim.ui.DmUi
 import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -28,26 +31,17 @@ import kotlin.math.roundToLong
 /**
  * 原生首页：只呈现传入的真实车况快照与可编辑的指令草稿，不持有内核、协程、日志或持久化。
  *
- * - 根代理持有 [onAction] / [onRefresh]，本页只回调；车控按钮仅在 authorized && !loading 时可点。
+ * - 根代理持有 [onRefresh]，本页只回调车况刷新；本页不展示车控入口。
  * - 受理/下发不等同于车辆执行；状态胶囊与读数始终来自 brief，不做乐观更新。
- * - 温度文本、时长和循环选择保存在 Pane 字段中，render 重建 View 后仍保留。
- * - 空调协议参数经 SlimCore -> WatchCloud.command -> airParams 核对：cycleMode 1=外循环、2=内循环。
+ * - 车辆页仅显示车况快照与只读状态，不承载远程控制或空调读数。
  */
 class HomePane(
     private val activity: Activity,
-    private val onAction: (MiniAction, Map<String, String>, String) -> Unit,
     private val onRefresh: () -> Unit,
 ) {
-    private var temperatureText: String = "24"
-    private var durationMin: Int = 20
-    private var cycleMode: Int = CYCLE_OUTSIDE
-
     private var attachedRoot: LinearLayout? = null
     private var currentColumn: LinearLayout? = null
-    private var commandGate: Boolean = false
     private var refreshGate: Boolean = false
-    private var durationChips: Map<Int, TextView> = emptyMap()
-    private var cycleChips: Map<Int, TextView> = emptyMap()
 
     /**
      * 重建本页视图。调用方把 [content] 放在可滚动容器内；本页不嵌套 ScrollView。
@@ -56,28 +50,22 @@ class HomePane(
     fun render(content: LinearLayout, brief: CloudBrief?, authorized: Boolean, loading: Boolean = false) {
         content.removeAllViews()
         attachedRoot = content
-        commandGate = authorized && !loading
         refreshGate = !loading
-        durationChips = emptyMap()
-        cycleChips = emptyMap()
 
         val column = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(BG)
+            setBackgroundColor(DmUi.color(activity, R.color.dm_bg))
             setPadding(dp(12), dp(8), dp(12), dp(28))
             clipToPadding = false
         }
         currentColumn = column
-        content.setBackgroundColor(BG)
+        content.setBackgroundColor(DmUi.color(activity, R.color.dm_bg))
         content.addView(column, LinearLayout.LayoutParams(MATCH, WRAP))
 
         buildHeader(column, brief, loading)
         buildHero(column, brief?.brief)
         buildStatusCard(column, brief?.brief)
-        buildVehicleControls(column, authorized, loading)
-        buildClimateCard(column, authorized, loading)
         buildTiresCard(column, brief?.brief)
-        buildReadingsCard(column, brief?.brief)
         buildEnvCard(column, brief?.brief)
         buildDetailCard(column, brief?.brief)
         buildNoticeCard(column)
@@ -88,419 +76,181 @@ class HomePane(
         val root = attachedRoot
         attachedRoot = null
         currentColumn = null
-        commandGate = false
         refreshGate = false
-        durationChips = emptyMap()
-        cycleChips = emptyMap()
         root?.removeAllViews()
     }
 
-    // ── 顶部：标题、刷新、快照时间 ────────────────────────────────
-
+    // ── 顶部：快照时间、刷新 ──────────────────────────────────────
     private fun buildHeader(column: LinearLayout, brief: CloudBrief?, loading: Boolean) {
-        val row = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        row.addView(label("车辆", 22f, INK, true), LinearLayout.LayoutParams(0, WRAP, 1f))
-        val refresh = makeButton(if (loading) "刷新中…" else "刷新车况", ButtonStyle.Refresh, !loading, 13f)
-        refresh.setOnClickListener {
-            if (currentColumn === column && refreshGate) onRefresh()
-        }
-        row.addView(refresh, LinearLayout.LayoutParams(WRAP, WRAP))
-        column.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(2) })
-
         val stale = brief?.stale == true || brief?.brief?.get("stale") == true
-        val fetched = brief?.fetchedAtMs?.takeIf { it > 0L }?.let {
-            SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(Date(it))
-        }
+        val fetched = brief?.fetchedAtMs?.takeIf { it > 0L }?.let { SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(Date(it)) }
         val text = when {
             brief == null && loading -> "正在获取云端车况…"
             brief == null -> "尚未获取车况"
-            else -> {
-                val base = when {
-                    fetched != null && loading -> "正在刷新云端车况… · 上次更新 $fetched"
-                    fetched != null -> "云端车况 · 更新于 $fetched"
-                    loading -> "正在刷新云端车况…"
-                    else -> "已获取车况快照"
-                }
-                if (stale) "$base · 快照可能已过期" else base
-            }
+            fetched != null && loading -> "正在刷新车况 · 上次 $fetched"
+            fetched != null -> "车况更新于 $fetched${if (stale) " · 快照可能已过期" else ""}"
+            loading -> "正在刷新云端车况…"
+            stale -> "车况快照可能已过期"
+            else -> "已获取云端车况快照"
         }
-        column.addView(
-            label(text, 12f, if (stale && !loading) WARN else MUTED),
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) },
-        )
+        val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(2), 0, dp(8)) }
+        row.addView(DmUi.text(activity, text, 12f, if (stale && !loading) R.color.dm_warning else R.color.dm_text_tertiary)
+            .apply { setCompoundDrawablesRelativeWithIntrinsicBounds(DmUi.icon(activity, R.drawable.ic_refresh, R.color.dm_text_tertiary, 15), null, null, null); compoundDrawablePadding = dp(5) },
+            LinearLayout.LayoutParams(0, WRAP, 1f))
+        val refresh = DmUi.actionButton(activity, if (loading) "刷新中…" else "刷新车况", enabled = !loading) {
+            if (currentColumn === column && refreshGate) onRefresh()
+        }.apply { textSize = 12f; minimumHeight = dp(38); minHeight = dp(38); setPadding(dp(12), 0, dp(12), 0) }
+        row.addView(refresh, LinearLayout.LayoutParams(WRAP, dp(38)))
+        column.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
-    // ── 车辆主卡：车型、车牌、能源、里程 ───────────────────────────
-
+    // ── 主卡：白色到浅蓝渐变；电绿、油橙，读数来自既有快照字段 ──
     private fun buildHero(column: LinearLayout, b: Map<String, Any?>?) {
         val hero = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(HERO_START, HERO_END),
-            ).apply { cornerRadius = dp(22).toFloat() }
-            setPadding(dp(16), dp(16), dp(16), dp(15))
-            clipToPadding = false
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.WHITE, DmUi.color(activity, R.color.dm_accent_soft))).apply {
+                cornerRadius = dp(22).toFloat(); setStroke(dp(1).coerceAtLeast(1), DmUi.color(activity, R.color.dm_border))
+            }
+            setPadding(dp(18), dp(16), dp(18), dp(16)); clipToPadding = false
         }
+        val titleRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val model = stringValue(b, "model")
-        val name = label(model ?: "车型未上报", 22f, Color.WHITE, true)
-        name.maxLines = 1
-        name.ellipsize = TextUtils.TruncateAt.END
-        hero.addView(name, LinearLayout.LayoutParams(MATCH, WRAP))
+        titleRow.addView(label(model ?: "车型未上报", 23f, INK, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+        val online = onlinePill(b)
+        titleRow.addView(TextView(activity).apply {
+            text = online.text; textSize = 11.5f; setTextColor(online.fg); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+            includeFontPadding = false; background = roundBg(online.bg, 999)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(dot(online.fg), null, null, null); compoundDrawablePadding = dp(4)
+            setPadding(dp(8), 0, dp(8), 0); maxLines = 1
+        }, LinearLayout.LayoutParams(WRAP, dp(28)))
+        hero.addView(titleRow, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        val plate = stringValue(b, "plate")
-        hero.addView(
-            label(if (plate != null) "车牌 $plate" else "车牌未上报", 13f, HERO_SUB, plate != null),
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) },
-        )
+        val plateRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        plateRow.addView(label(stringValue(b, "plate")?.let { "车牌 $it" } ?: "车牌未上报", 13f, MUTED), LinearLayout.LayoutParams(WRAP, WRAP))
+        hero.addView(plateRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) })
 
-        val energyRow1 = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        energyRow1.addView(metricTile("电量", number(b, "elec_percent"), "%"), LinearLayout.LayoutParams(0, WRAP, 1f))
-        energyRow1.addView(
-            metricTile("纯电续航", number(b, "endurance_mileage"), " km"),
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(8) },
-        )
-        hero.addView(energyRow1, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) })
+        val energyRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        val elec = number(b, "elec_percent")
+        val fuel = number(b, "total_fuel")
+        energyRow.addView(energyColumn("电量", elec, R.color.dm_success, number(b, "endurance_mileage")?.let { "纯电续航 ${formatNumber(it)} km" }),
+            LinearLayout.LayoutParams(0, WRAP, 1f))
+        energyRow.addView(energyColumn("油量", fuel, R.color.dm_orange, number(b, "fuel_range")?.let { "燃油续航 ${formatNumber(it)} km" }),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(16) })
+        hero.addView(energyRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(18) })
 
-        val energyRow2 = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        energyRow2.addView(metricTile("油量", number(b, "total_fuel"), "%"), LinearLayout.LayoutParams(0, WRAP, 1f))
-        energyRow2.addView(
-            metricTile("燃油续航", number(b, "fuel_range"), " km"),
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(8) },
-        )
-        hero.addView(energyRow2, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
-
-        val distanceRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        hero.addView(divider(), LinearLayout.LayoutParams(MATCH, dp(1)).apply { topMargin = dp(16) })
+        val distanceRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, 0) }
         distanceRow.addView(mileageCell("总里程", number(b, "mileage")), LinearLayout.LayoutParams(0, WRAP, 1f))
-        distanceRow.addView(
-            mileageCell("HEV 里程", number(b, "hev_mileage")),
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(12) },
-        )
-        hero.addView(distanceRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
+        distanceRow.addView(divider(true), LinearLayout.LayoutParams(dp(1), dp(34)).apply { leftMargin = dp(12); rightMargin = dp(12) })
+        distanceRow.addView(mileageCell("HEV 里程", number(b, "hev_mileage")), LinearLayout.LayoutParams(0, WRAP, 1f))
+        hero.addView(distanceRow, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        column.addView(hero, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+        column.addView(hero, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(2) })
     }
 
-    private fun metricTile(title: String, raw: Double?, unit: String): LinearLayout {
-        val known = raw != null
-        val tile = LinearLayout(activity).apply {
+    private fun energyColumn(title: String, raw: Double?, @androidx.annotation.ColorRes accent: Int, sub: String?): LinearLayout =
+        LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(HERO_TILE, 12)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            addView(label(title, 13f, MUTED), LinearLayout.LayoutParams(MATCH, WRAP))
+            val valueRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
+            if (raw != null) {
+                valueRow.addView(label(formatNumber(raw), 36f, INK, true), LinearLayout.LayoutParams(WRAP, WRAP))
+                valueRow.addView(label("%", 15f, MUTED, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(6); leftMargin = dp(3) })
+            } else valueRow.addView(label("未上报", 22f, MUTED, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(5) })
+            addView(valueRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
+            val track = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = roundBg(DmUi.color(activity, R.color.dm_border), 999)
+            }
+            if (raw != null) {
+                val fraction = (raw / 100.0).coerceIn(0.0, 1.0).toFloat()
+                val fill = View(activity).apply { background = roundBg(DmUi.color(activity, accent), 999) }
+                track.addView(fill, LinearLayout.LayoutParams(0, dp(7), fraction))
+                track.addView(View(activity), LinearLayout.LayoutParams(0, dp(7), 1f - fraction))
+            }
+            addView(track, LinearLayout.LayoutParams(MATCH, dp(7)).apply { topMargin = dp(8) })
+            addView(label(sub ?: "续航未上报", 12f, MUTED), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) })
         }
-        val value = label(
-            if (raw != null) formatNumber(raw) + unit else "未上报",
-            if (known) 20f else 13f,
-            if (known) Color.WHITE else HERO_SUB,
-            known,
-        )
-        value.gravity = Gravity.CENTER_VERTICAL
-        value.setMinHeight(dp(26))
-        tile.addView(value, LinearLayout.LayoutParams(MATCH, WRAP))
-        tile.addView(label(title, 11f, HERO_SUB), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(2) })
-        return tile
+
+    private fun divider(vertical: Boolean = false): View = View(activity).apply {
+        setBackgroundColor(DmUi.color(activity, R.color.dm_border))
+        layoutParams = if (vertical) LinearLayout.LayoutParams(dp(1), MATCH) else LinearLayout.LayoutParams(MATCH, dp(1))
     }
 
-    private fun mileageCell(title: String, raw: Double?): LinearLayout {
-        val cell = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        cell.addView(label(title, 11f, HERO_SUB), LinearLayout.LayoutParams(MATCH, WRAP))
-        val known = raw != null
-        cell.addView(
-            label(
-                if (raw != null) formatNumber(raw) + " km" else "未上报",
-                if (known) 14f else 12f,
-                if (known) Color.WHITE else HERO_SUB,
-                known,
-            ),
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(2) },
-        )
-        return cell
+    private fun mileageCell(title: String, raw: Double?): LinearLayout = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(label(title, 12f, MUTED), LinearLayout.LayoutParams(MATCH, WRAP))
+        addView(label(if (raw != null) formatNumber(raw) + " km" else "未上报", if (raw != null) 18f else 13f, if (raw != null) INK else MUTED, raw != null),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
     }
+
+    private fun dot(fill: Int): GradientDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(fill); setSize(dp(6), dp(6)) }
 
     // ── 状态胶囊 ─────────────────────────────────────────────────
+    private data class Pill(val text: String, val fg: Int, val bg: Int, @androidx.annotation.ColorRes val fgRes: Int = R.color.dm_text_tertiary, @androidx.annotation.ColorRes val bgRes: Int = R.color.dm_offline_soft)
 
-    private data class Pill(val text: String, val fg: Int, val bg: Int)
-
-    private fun unknownPill() = Pill("未上报", MUTED, SUBTLE)
+    private fun unknownPill() = Pill("未上报", MUTED, SUBTLE, R.color.dm_offline, R.color.dm_offline_soft)
 
     private fun lockedPill(b: Map<String, Any?>?): Pill = when (boolValue(b, "locked")) {
-        true -> Pill("已锁车", OK, OK_BG)
-        false -> Pill("未锁车", DANGER, DANGER_BG)
+        true -> Pill("已锁车", OK, OK_BG, R.color.dm_success, R.color.dm_success_soft)
+        false -> Pill("未锁车", DANGER, DANGER_BG, R.color.dm_danger, R.color.dm_danger_soft)
         else -> unknownPill()
     }
-
     private fun windowsPill(b: Map<String, Any?>?): Pill {
         val known = number(b, "windows_known")?.toInt() ?: 0
         val opened = number(b, "windows_open_n")?.toInt()
         return when {
             known <= 0 || opened == null -> unknownPill()
-            opened > 0 -> Pill("车窗开", WARN, WARN_BG)
-            else -> Pill("车窗关", OK, OK_BG)
+            opened > 0 -> Pill("车窗开", WARN, WARN_BG, R.color.dm_warning, R.color.dm_warning_soft)
+            else -> Pill("车窗关", OK, OK_BG, R.color.dm_success, R.color.dm_success_soft)
         }
     }
-
     private fun doorsPill(b: Map<String, Any?>?): Pill {
         val known = boolValue(b, "door_open_known") == true
         val opened = number(b, "door_open_n")?.toInt()
         return when {
             !known || opened == null -> unknownPill()
-            opened > 0 -> Pill("车门开", DANGER, DANGER_BG)
-            else -> Pill("车门关", OK, OK_BG)
+            opened > 0 -> Pill("车门开", DANGER, DANGER_BG, R.color.dm_danger, R.color.dm_danger_soft)
+            else -> Pill("车门关", OK, OK_BG, R.color.dm_success, R.color.dm_success_soft)
         }
     }
-
     private fun enginePill(b: Map<String, Any?>?): Pill = when (boolValue(b, "engine_on")) {
-        true -> Pill("已启动", DANGER, DANGER_BG)
-        false -> Pill("已熄火", OK, OK_BG)
+        true -> Pill("已启动", DANGER, DANGER_BG, R.color.dm_danger, R.color.dm_danger_soft)
+        false -> Pill("已熄火", OK, OK_BG, R.color.dm_success, R.color.dm_success_soft)
         else -> unknownPill()
     }
-
     private fun onlinePill(b: Map<String, Any?>?): Pill {
         val known = boolValue(b, "online_known") == true
         val online = boolValue(b, "online")
         return when {
             !known || online == null -> unknownPill()
-            online -> Pill("云在线", OK, OK_BG)
-            else -> Pill("云离线", DANGER, DANGER_BG)
+            online -> Pill("云在线", OK, OK_BG, R.color.dm_success, R.color.dm_success_soft)
+            else -> Pill("云离线", DANGER, DANGER_BG, R.color.dm_danger, R.color.dm_danger_soft)
         }
     }
 
     private fun buildStatusCard(column: LinearLayout, b: Map<String, Any?>?) {
-        val card = makeCard()
+        val card = DmUi.card(activity, 14)
         card.addView(label("车辆状态", 15f, INK, true))
         addNote(card, "来自云端车况快照；未上报不推算。", MUTED, 3)
-        addPillRow(card, listOf(lockedPill(b), windowsPill(b), doorsPill(b)), 10)
-        addPillRow(card, listOf(enginePill(b), onlinePill(b)), 6)
+        addPillRow(card, listOf(lockedPill(b), windowsPill(b), doorsPill(b), enginePill(b), onlinePill(b)), 10)
         addCard(column, card)
     }
 
     private fun addPillRow(card: LinearLayout, pills: List<Pill>, topMarginDp: Int) {
-        val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        pills.forEachIndexed { index, pill ->
-            val view = TextView(activity).apply {
-                text = pill.text
-                textSize = 13f
-                setTextColor(pill.fg)
-                gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
-                includeFontPadding = false
-                maxLines = 1
-                background = roundBg(pill.bg, 12)
-            }
-            row.addView(
-                view,
-                LinearLayout.LayoutParams(0, dp(36), 1f).apply { if (index > 0) leftMargin = dp(6) },
-            )
-        }
-        card.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(topMarginDp) })
-    }
-
-    // ── 车辆控制（全部经 onAction；仅云端通道语义） ─────────────────
-
-    private data class ActionSpec(val action: MiniAction, val label: String)
-
-    private fun buildVehicleControls(column: LinearLayout, authorized: Boolean, loading: Boolean) {
-        val gate = authorized && !loading
-        val card = makeCard()
-        card.addView(label("车辆控制", 15f, INK, true))
-        addNote(card, "云端远程指令；提交受理或已下发不等同于车辆执行，请以实际车况为准。", MUTED, 4)
-        val gateNote = when {
-            loading -> "正在处理车况，远程指令暂不可用。"
-            !authorized -> "尚未取得云端授权，远程指令不可用。"
-            else -> null
-        }
-        if (gateNote != null) addNote(card, gateNote, WARN, 8)
-
-        val specs = listOf(
-            ActionSpec(MiniAction.Unlock, "解锁"),
-            ActionSpec(MiniAction.Lock, "锁车"),
-            ActionSpec(MiniAction.WindowsClose, "关车窗"),
-            ActionSpec(MiniAction.AirVent, "车窗透气"),
-            ActionSpec(MiniAction.TrunkOpen, "开后备箱"),
-            ActionSpec(MiniAction.TrunkClose, "关后备箱"),
-            ActionSpec(MiniAction.ClimateOff, "关空调"),
-            ActionSpec(MiniAction.Flash, "双闪"),
-            ActionSpec(MiniAction.Find, "寻车"),
-            ActionSpec(MiniAction.Start, "启动"),
-        )
-        var index = 0
-        while (index < specs.size) {
+        var i = 0
+        while (i < pills.size) {
             val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-            for (col in 0..1) {
-                val i = index + col
-                if (i >= specs.size) break
-                val spec = specs[i]
-                val button = makeButton(spec.label, ButtonStyle.Secondary, gate)
-                button.setOnClickListener { send(column, spec.action, emptyMap(), spec.label) }
-                row.addView(
-                    button,
-                    LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (col == 1) leftMargin = dp(8) },
-                )
+            for (c in 0..2) {
+                if (i + c >= pills.size) break
+                val pill = pills[i + c]
+                val view = DmUi.pill(activity, pill.text, pill.fgRes, pill.bgRes)
+                row.addView(view, LinearLayout.LayoutParams(0, dp(32), 1f).apply { if (c > 0) leftMargin = dp(6) })
             }
-            card.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(if (index == 0) 12 else 8) })
-            index += 2
+            card.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(if (i == 0) topMarginDp else 6) })
+            i += 3
         }
-
-        // 多步本地链未接入：永远禁用、不绑定动作，更不借 MiniAction.PowerOff / 单条 off 冒充。
-        val stopChain = makeButton("熄火锁车（未接入）", ButtonStyle.Secondary, false, 13f)
-        card.addView(stopChain, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
-        addNote(card, "熄火锁车是多步本地流程，当前未接入。「关空调」只发送 CLOSEAIR（原 off 同映射），不等同于熄火。", MUTED, 6)
-        addCard(column, card)
-    }
-
-    private fun send(column: LinearLayout, action: MiniAction, args: Map<String, String>, label: String) {
-        if (currentColumn !== column || !commandGate) return
-        onAction(action, args, label)
-    }
-
-    // ── 远程空调：参数草稿 + 开关（仅回调） ────────────────────────
-
-    private fun buildClimateCard(column: LinearLayout, authorized: Boolean, loading: Boolean) {
-        val allowCommands = authorized && !loading
-        val card = makeCard()
-        card.addView(label("远程空调", 15f, INK, true))
-        addNote(card, "选择仅保存在本页作本次指令参数，不自动下发；受理不等同于执行。", MUTED, 4)
-
-        val tempRow = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        tempRow.addView(label("目标温度", 14f, INK, true), LinearLayout.LayoutParams(0, WRAP, 1f))
-        val input = EditText(activity).apply {
-            setText(temperatureText)
-            setSelection(text.length)
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setFilters(arrayOf(InputFilter.LengthFilter(3)))
-            textSize = 18f
-            setTextColor(INK)
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            isSingleLine = true
-            setPadding(dp(8), 0, dp(8), 0)
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            contentDescription = "目标温度，17 到 33 摄氏度整数"
-            background = roundBg(FIELD_BG, 10, BORDER_STRONG)
-        }
-        tempRow.addView(input, LinearLayout.LayoutParams(dp(62), dp(44)))
-        tempRow.addView(label("℃", 15f, MUTED, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(6) })
-        card.addView(tempRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
-
-        val hint = label("", 12f, MUTED)
-        card.addView(hint, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(5) })
-
-        card.addView(label("持续时长", 14f, INK, true), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
-        val durationRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        val durations = LinkedHashMap<Int, TextView>()
-        CLIMATE_DURATIONS.forEachIndexed { i, minutes ->
-            val chip = makeChip("${minutes}分") {
-                if (currentColumn === column) {
-                    durationMin = minutes
-                    paintClimateChips()
-                }
-            }
-            durationRow.addView(
-                chip,
-                LinearLayout.LayoutParams(0, dp(42), 1f).apply { if (i > 0) leftMargin = dp(4) },
-            )
-            durations[minutes] = chip
-        }
-        durationChips = durations
-        card.addView(durationRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) })
-
-        card.addView(label("空气循环", 14f, INK, true), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
-        val cycleRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        val cycles = LinkedHashMap<Int, TextView>()
-        CLIMATE_CYCLES.forEachIndexed { i, entry ->
-            val chip = makeChip(entry.second) {
-                if (currentColumn === column) {
-                    cycleMode = entry.first
-                    paintClimateChips()
-                }
-            }
-            cycleRow.addView(
-                chip,
-                LinearLayout.LayoutParams(0, dp(42), 1f).apply { if (i > 0) leftMargin = dp(4) },
-            )
-            cycles[entry.first] = chip
-        }
-        cycleChips = cycles
-        card.addView(cycleRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) })
-        paintClimateChips()
-
-        val buttonRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        val off = makeButton("关闭空调", ButtonStyle.Secondary, allowCommands)
-        off.setOnClickListener { send(column, MiniAction.ClimateOff, emptyMap(), "关闭空调") }
-        val on = makeButton("开启空调", ButtonStyle.Primary, allowCommands && parsedTemperature() != null)
-        on.setOnClickListener {
-            if (currentColumn !== column || !commandGate) return@setOnClickListener
-            val temp = parsedTemperature() ?: return@setOnClickListener
-            val minutes = durationMin
-            val cycle = cycleMode
-            val args = mapOf(
-                "temp" to temp.toString(),
-                "min" to minutes.toString(),
-                "cycle" to cycle.toString(),
-            )
-            val text = "开启空调 · ${temp}℃ · ${minutes}分钟 · ${cycleLabel(cycle)}"
-            send(column, MiniAction.ClimateOn, args, text)
-        }
-        buttonRow.addView(off, LinearLayout.LayoutParams(0, WRAP, 1f))
-        buttonRow.addView(on, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(8) })
-        card.addView(buttonRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) })
-
-        input.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) {
-                temperatureText = s?.toString().orEmpty()
-                applyClimateDraftState(input, hint, on, allowCommands)
-            }
-        })
-        applyClimateDraftState(input, hint, on, allowCommands)
-        addCard(column, card)
-    }
-
-    private fun applyClimateDraftState(input: EditText, hint: TextView, onButton: Button, allowCommands: Boolean) {
-        val valid = parsedTemperature() != null
-        input.background = roundBg(FIELD_BG, 10, if (valid) BORDER_STRONG else DANGER)
-        hint.text = if (valid) "范围 17–33℃ 的整数；修改仅作为本次指令参数。" else "请输入 17–33 的整数温度（℃）。"
-        hint.setTextColor(if (valid) MUTED else DANGER)
-        styleButton(onButton, ButtonStyle.Primary, allowCommands && valid)
-    }
-
-    /** 温度只接受 17..33 的整数；与 WatchCloud.airParams(tempC: Int) 的参数形状一致。 */
-    private fun parsedTemperature(): Int? {
-        val raw = temperatureText.trim()
-        if (raw.isEmpty() || raw.length > 3 || raw.any { !it.isDigit() }) return null
-        val value = raw.toIntOrNull() ?: return null
-        return value.takeIf { it in CLIMATE_TEMP_MIN..CLIMATE_TEMP_MAX }
-    }
-
-    private fun cycleLabel(cycle: Int): String = if (cycle == CYCLE_OUTSIDE) "外循环" else "内循环"
-
-    private fun makeChip(text: String, onClick: () -> Unit): TextView = TextView(activity).apply {
-        this.text = text
-        textSize = 13f
-        gravity = Gravity.CENTER
-        includeFontPadding = false
-        isClickable = true
-        isFocusable = true
-        setPadding(dp(2), 0, dp(2), 0)
-        setOnClickListener { onClick() }
-    }
-
-    private fun paintClimateChips() {
-        durationChips.forEach { (minutes, chip) -> paintChip(chip, minutes == durationMin) }
-        cycleChips.forEach { (cycle, chip) -> paintChip(chip, cycle == cycleMode) }
-    }
-
-    private fun paintChip(chip: TextView, selected: Boolean) {
-        chip.setTextColor(if (selected) Color.WHITE else INK)
-        chip.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        chip.background = if (selected) roundBg(ACCENT, 11, ACCENT) else roundBg(SUBTLE, 11, BORDER)
     }
 
     // ── 胎压与胎温：仅展示 brief 里真实存在的四轮列表 ──────────────
@@ -508,7 +258,7 @@ class HomePane(
     private fun buildTiresCard(column: LinearLayout, b: Map<String, Any?>?) {
         val card = makeCard()
         card.addView(label("胎压与胎温", 15f, INK, true))
-        addNote(card, "仅显示车况快照中的实际读数；缺失即未上报，不按 0 处理。", MUTED, 4)
+        addNote(card, "仅显示快照实际读数；缺失显示未上报。", MUTED, 4)
         val pressures = asList(b?.get("tires"))
         val temperatures = asList(b?.get("tire_temp"))
         val positions = listOf("左前", "右前", "左后", "右后")
@@ -534,7 +284,7 @@ class HomePane(
     private fun tireCell(position: String, pressure: Double?, temperature: Double?): LinearLayout {
         val cell = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(SUBTLE, 12)
+        background = roundBg(SUBTLE, 12, BORDER)
             setPadding(dp(10), dp(9), dp(10), dp(9))
         }
         cell.addView(label(position, 12f, MUTED, true), LinearLayout.LayoutParams(MATCH, WRAP))
@@ -564,53 +314,7 @@ class HomePane(
         return row
     }
 
-    // ── 座舱 / 空调只读读数（含未证实字段，不推测控制能力） ──────────
-
     private data class Reading(val title: String, val value: String, val known: Boolean)
-
-    private fun buildReadingsCard(column: LinearLayout, b: Map<String, Any?>?) {
-        val card = makeCard()
-        card.addView(label("座舱与空调读数", 15f, INK, true))
-        addNote(card, "只读快照。带「未证实」的项仅展示原字段读数，不代表可控制或执行回执。", MUTED, 4)
-        val readings = listOf(
-            numberReading("车内温度", number(b, "in_car_temp"), "℃"),
-            numberReading("车外温度", number(b, "out_car_temp"), "℃"),
-            numberReading("空调设定温度", number(b, "ac_set_temp"), "℃"),
-            boolReading("空调运行", boolValue(b, "air_on"), "运行中", "已关闭"),
-            numberReading("风量（未证实）", number(b, "ac_wind"), "档"),
-            rawReading("循环模式（未证实）", number(b, "ac_cycle")),
-            rawReading("前除霜（未证实）", number(b, "ac_front_defrost")),
-            rawReading("主驾座椅加热（只读）", number(b, "seat_heat")),
-            rawReading("主驾座椅通风（只读）", number(b, "seat_vent")),
-            rawReading("方向盘加热（只读）", number(b, "sw_heat")),
-        )
-        var i = 0
-        while (i < readings.size) {
-            val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-            for (col in 0..1) {
-                val index = i + col
-                if (index >= readings.size) break
-                val item = readings[index]
-                val cell = LinearLayout(activity).apply {
-                    orientation = LinearLayout.VERTICAL
-                    background = roundBg(SUBTLE, 10)
-                    setPadding(dp(10), dp(8), dp(10), dp(8))
-                }
-                cell.addView(label(item.title, 11f, MUTED), LinearLayout.LayoutParams(MATCH, WRAP))
-                cell.addView(
-                    label(item.value, if (item.known) 14f else 12f, if (item.known) INK else MUTED, item.known),
-                    LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) },
-                )
-                row.addView(
-                    cell,
-                    LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (col == 1) leftMargin = dp(8) },
-                )
-            }
-            card.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) })
-            i += 2
-        }
-        addCard(column, card)
-    }
 
     private fun numberReading(title: String, raw: Double?, unit: String): Reading =
         Reading(title, if (raw != null) formatNumber(raw) + unit else "未上报", raw != null)
@@ -626,10 +330,8 @@ class HomePane(
     private fun buildEnvCard(column: LinearLayout, b: Map<String, Any?>?) {
         val card = makeCard()
         card.addView(label("环境与健康", 15f, INK, true))
-        addNote(card, "原版为车外温/车内温/车内湿度/坡度/电池健康/近50km/上次启动/上次熄火；快照无相应字段时如实显示未上报。", MUTED, 4)
+        addNote(card, "仅展示当前快照中的环境与健康读数；快照无相应字段时如实显示未上报。", MUTED, 4)
         val readings = listOf(
-            numberReading("车外温", number(b, "out_car_temp"), "℃"),
-            numberReading("车内温", number(b, "in_car_temp"), "℃"),
             rawReading("车内湿度", null),
             rawReading("坡度", null),
             rawReading("电池健康", null),
@@ -675,10 +377,6 @@ class HomePane(
             numberReading("车速", number(b, "speed"), " km/h"),
             rawReading("充电", null),
             rawReading("剩余充电", null),
-            numberReading("座舱温度", number(b, "in_car_temp"), "℃"),
-            numberReading("车外温度", number(b, "out_car_temp"), "℃"),
-            numberReading("空调设定", number(b, "ac_set_temp"), "℃"),
-            rawReading("冷却液", null),
             numberReading("总里程", number(b, "mileage"), " km"),
             numberReading("HEV 里程", number(b, "hev_mileage"), " km"),
             rawReading("能耗", null),
@@ -701,7 +399,7 @@ class HomePane(
                 val item = readings[index]
                 val cell = LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = roundBg(SUBTLE, 10)
+                    background = roundBg(SUBTLE, 10, BORDER)
                     setPadding(dp(10), dp(8), dp(10), dp(8))
                 }
                 cell.addView(label(item.title, 11f, MUTED), LinearLayout.LayoutParams(MATCH, WRAP))
@@ -735,8 +433,8 @@ class HomePane(
 
     private fun makeCard(): LinearLayout = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
-        background = roundBg(SURFACE, 18, BORDER)
-        setPadding(dp(14), dp(14), dp(14), dp(14))
+        background = DmUi.drawable(activity, R.drawable.dm_card)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         clipToPadding = false
     }
 
@@ -787,15 +485,15 @@ class HomePane(
         when (style) {
             ButtonStyle.Primary -> {
                 button.setTextColor(Color.WHITE)
-                button.background = roundBg(ACCENT, 12, ACCENT)
+                button.background = DmUi.drawable(activity, R.drawable.dm_btn_primary)
             }
             ButtonStyle.Secondary -> {
                 button.setTextColor(INK)
-                button.background = roundBg(SURFACE, 12, BORDER_STRONG)
+                button.background = DmUi.drawable(activity, R.drawable.dm_btn_secondary)
             }
             ButtonStyle.Refresh -> {
                 button.setTextColor(ACCENT_DARK)
-                button.background = roundBg(ACCENT_BG, 12, ACCENT_BORDER)
+                button.background = DmUi.roundedRes(activity, R.color.dm_accent_soft, 12, R.color.dm_accent_border)
             }
         }
     }
@@ -842,41 +540,36 @@ class HomePane(
         }
     }
 
+    private val BG = DmUi.color(activity, R.color.dm_bg)
+    private val SURFACE = 0xFFFFFFFF.toInt()
+    private val SUBTLE = 0xFFF7F9FC.toInt()
+    private val FIELD_BG = 0xFFF7F9FC.toInt()
+    private val INK = 0xFF1B2126.toInt()
+    private val MUTED = 0xFF6E7982.toInt()
+    private val BORDER = 0xFFE3E9EE.toInt()
+    private val BORDER_STRONG = 0xFFAFBECB.toInt()
+    private val ACCENT = 0xFF2E6BE6.toInt()
+    private val ACCENT_DARK = 0xFF1B4FBF.toInt()
+    private val ACCENT_BG = 0xFFE9F0FE.toInt()
+    private val ACCENT_BORDER = 0xFFAFC6F5.toInt()
+    private val OK = 0xFF1E7D3C.toInt()
+    private val OK_BG = 0xFFE1F2E6.toInt()
+    private val WARN = 0xFF8A6200.toInt()
+    private val WARN_BG = 0xFFF6EFD8.toInt()
+    private val DANGER = 0xFFB42318.toInt()
+    private val DANGER_BG = 0xFFFBEAE8.toInt()
+    private val DISABLED_FG = 0xFF7E8B96.toInt()
+    private val DISABLED_BG = 0xFFE7EBEE.toInt()
+    private val DISABLED_BORDER = 0xFFD7E0EA.toInt()
+    private val HERO_START = 0xFFFFFFFF.toInt()
+    private val HERO_END = 0xFFE9F0FE.toInt()
+    private val HERO_SUB = 0xFF6E7982.toInt()
+    private val HERO_TILE = 0xFFFFFFFF.toInt()
+
     private companion object {
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
-        const val CLIMATE_TEMP_MIN = 17
-        const val CLIMATE_TEMP_MAX = 33
-        const val CYCLE_OUTSIDE = 1
-        const val CYCLE_INSIDE = 2
-        val CLIMATE_DURATIONS = listOf(10, 15, 20, 25, 30)
-        val CLIMATE_CYCLES = listOf(CYCLE_OUTSIDE to "外循环", CYCLE_INSIDE to "内循环")
 
-        val BG = 0xFFF4F6F9.toInt()
-        val SURFACE = 0xFFFFFFFF.toInt()
-        val SUBTLE = 0xFFF1F5F9.toInt()
-        val FIELD_BG = 0xFFF8FAFC.toInt()
-        val INK = 0xFF111827.toInt()
-        val MUTED = 0xFF6B7280.toInt()
-        val BORDER = 0xFFE5E7EB.toInt()
-        val BORDER_STRONG = 0xFFCBD5E1.toInt()
-        val ACCENT = 0xFF1F6FEB.toInt()
-        val ACCENT_DARK = 0xFF1D4ED8.toInt()
-        val ACCENT_BG = 0xFFEAF2FF.toInt()
-        val ACCENT_BORDER = 0xFFBFDBFE.toInt()
-        val OK = 0xFF15803D.toInt()
-        val OK_BG = 0xFFECFDF5.toInt()
-        val WARN = 0xFF92400E.toInt()
-        val WARN_BG = 0xFFFEF3C7.toInt()
-        val DANGER = 0xFFB91C1C.toInt()
-        val DANGER_BG = 0xFFFEE2E2.toInt()
-        val DISABLED_FG = 0xFF4B5563.toInt()
-        val DISABLED_BG = 0xFFE5E7EB.toInt()
-        val DISABLED_BORDER = 0xFFD1D5DB.toInt()
-        val HERO_START = 0xFF0F172A.toInt()
-        val HERO_END = 0xFF1D4ED8.toInt()
-        val HERO_SUB = 0xFFCBD5E1.toInt()
-        val HERO_TILE = 0x1AFFFFFF.toInt()
     }
 }

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 迪联管家浅色语义色；原生图标与 View 共用，避免页面各写一套配色。 -->
+    <color name="dm_accent">#2E6BE6</color>
+    <color name="dm_accent_top">#4C82EA</color>
+    <color name="dm_accent_bottom">#2A62D8</color>
+    <color name="dm_accent_soft">#E9F0FE</color>
+    <color name="dm_accent_text">#1B4FBF</color>
+    <color name="dm_accent_border">#AFC6F5</color>
+    <color name="dm_bg">#F1F4F6</color>
+    <color name="dm_border">#E3E9EE</color>
+    <color name="dm_btn_top">#FFFFFF</color>
+    <color name="dm_btn_bottom">#F1F5FB</color>
+    <color name="dm_card_top">#FFFFFF</color>
+    <color name="dm_card_bottom">#F5F8FC</color>
+    <color name="dm_success">#1E7D3C</color>
+    <color name="dm_success_soft">#E1F2E6</color>
+    <color name="dm_warning">#8A6200</color>
+    <color name="dm_warning_soft">#F6EFD8</color>
+    <color name="dm_danger">#B42318</color>
+    <color name="dm_danger_soft">#FBEAE8</color>
+    <color name="dm_offline">#5D6971</color>
+    <color name="dm_offline_soft">#EAEEF1</color>
+    <color name="dm_text_primary">#1B2126</color>
+    <color name="dm_text_secondary">#4C565F</color>
+    <color name="dm_text_tertiary">#6E7982</color>
+    <color name="dm_key_bg">#F7F9FC</color>
+    <color name="dm_ripple">#1F1B2126</color>
+    <color name="dm_sunken">#E7EBEE</color>
+    <color name="dm_orange">#FF8A00</color>
+    <color name="dm_surface">#FFFFFF</color>
+    <!-- 蓝牙钥匙 / 参数子页面；与参考截图一致，不改其他标签页的 DM 语义色。 -->
+    <color name="ble_bg">#F2F5F8</color>
+    <color name="ble_panel">#E7ECF1</color>
+    <color name="ble_blue">#2E6BE6</color>
+    <color name="ble_blue_top">#3B78EB</color>
+    <color name="ble_blue_bottom">#2C63DC</color>
+    <color name="ble_blue_soft">#EAF1FE</color>
+    <color name="ble_blue_text">#2356B8</color>
+    <color name="ble_text">#20252B</color>
+    <color name="ble_muted">#747E88</color>
+    <color name="ble_line">#E5EAF0</color>
+    <color name="ble_track">#E3E8EE</color>
+    <color name="ble_switch_off">#A9B0B8</color>
+    <color name="ble_field">#EEF1F5</color>
+    <color name="ble_warn">#A16A15</color>
+    <color name="ble_danger">#C5453F</color>
+    <color name="ble_enter">#FF8A00</color>
+    <color name="ble_exit">#D633CC</color>
+    <color name="ble_exit_soft">#E18DE6</color>
+    <color name="ble_enter_soft">#F6C392</color>
+</resources>

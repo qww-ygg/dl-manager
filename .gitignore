@@ -108,10 +108,9 @@ coverage/
 /build/
 
 # ── 精简版独立工程（已从 mini-slim/ 提升到仓库根）────────────────────────
-# 根目录的 Gradle / Kotlin 构建缓存与 app 模块输出不入库；受控源码在 app/src/。
+# 根目录的 Gradle / Kotlin 构建缓存与模块输出（根 build/<模块名>/）不入库；受控源码在 app/src/。
 /.gradle/
 /.kotlin/
-/app/build/
 /app/.kotlin/
 local.properties
 

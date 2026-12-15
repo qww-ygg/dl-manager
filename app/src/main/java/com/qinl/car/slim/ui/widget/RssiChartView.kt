@@ -62,49 +62,48 @@ class RssiChartView @JvmOverloads constructor(
     private fun sp(v: Float): Float = v * resources.displayMetrics.scaledDensity
 
     private val plotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF1F6FEB")
+        color = Color.parseColor("#FF2EA9E0")
         style = Paint.Style.STROKE
         strokeWidth = dp(2f)
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF1F6FEB")
+        color = Color.parseColor("#FF2EA9E0")
         style = Paint.Style.FILL
     }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFE5E7EB")
-        style = Paint.Style.STROKE
-        strokeWidth = dp(1f)
+        color = Color.parseColor("#FFE7ECF1")
+        style = Paint.Style.FILL
     }
     private val dash = android.graphics.DashPathEffect(floatArrayOf(dp(6f), dp(4f)), 0f)
     private val enterLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF15803D")
+        color = Color.parseColor("#FFFF8A00")
         style = Paint.Style.STROKE
-        strokeWidth = dp(1.5f)
-        pathEffect = dash
+        strokeWidth = dp(1.3f)
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(dp(7f), dp(4f)), 0f)
     }
     private val exitLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFB45309")
+        color = Color.parseColor("#FFD633CC")
         style = Paint.Style.STROKE
-        strokeWidth = dp(1.5f)
-        pathEffect = dash
+        strokeWidth = dp(1.3f)
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(dp(2f), dp(4f)), 0f)
     }
     private val enterTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF15803D")
-        textSize = sp(11f)
+        color = Color.parseColor("#FFE87800")
+        textSize = sp(10f)
     }
-    private val exitTextPaint = Paint(enterTextPaint).apply { color = Color.parseColor("#FFB45309") }
+    private val exitTextPaint = Paint(enterTextPaint).apply { color = Color.parseColor("#FFD633CC") }
     private val unlockMarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF2563EB")
+        color = Color.parseColor("#FF2E6BE6")
         style = Paint.Style.FILL
     }
     private val lockMarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF374151")
+        color = Color.parseColor("#FF4C565F")
         style = Paint.Style.FILL
     }
     private val axisTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF6B7280")
+        color = Color.parseColor("#FF6E7982")
         textSize = sp(10f)
     }
     private val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -113,7 +112,7 @@ class RssiChartView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
     }
     private val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FF9CA3AF")
+        color = Color.parseColor("#FF7E8B96")
         textSize = sp(13f)
         textAlign = Paint.Align.CENTER
     }
@@ -217,10 +216,10 @@ class RssiChartView @JvmOverloads constructor(
         setMeasuredDimension(w, h)
     }
 
-    private fun plotLeft(): Float = paddingLeft + dp(34f)
-    private fun plotRight(): Float = width - paddingRight - dp(8f)
-    private fun plotTop(): Float = paddingTop + dp(22f)
-    private fun plotBottom(): Float = height - paddingBottom - dp(20f)
+    private fun plotLeft(): Float = paddingLeft + dp(4f)
+    private fun plotRight(): Float = width - paddingRight - dp(4f)
+    private fun plotTop(): Float = paddingTop + dp(8f)
+    private fun plotBottom(): Float = height - paddingBottom - dp(22f)
 
     private fun yFor(db: Int): Float {
         val b = plotBottom()
@@ -247,15 +246,12 @@ class RssiChartView @JvmOverloads constructor(
             return left + frac * (right - left)
         }
 
-        // 网格与纵轴刻度：-100 ... -30，每 10 dB 一条
-        axisTextPaint.textAlign = Paint.Align.RIGHT
-        for (db in MIN_DB..MAX_DB step 10) {
-            val y = yFor(db)
-            canvas.drawLine(left, y, right, y, gridPaint)
-            canvas.drawText(db.toString(), left - dp(4f), y + dp(3.5f), axisTextPaint)
-        }
-        canvas.drawLine(left, top, left, bottom, gridPaint)
-        canvas.drawLine(left, bottom, right, bottom, gridPaint)
+        // 浅灰绘图区；参考线保持与真实阈值联动，不绘制伪造的采样曲线。
+        val radius = dp(10f)
+        canvas.drawRoundRect(left, top, right, bottom, radius, radius, gridPaint)
+        canvas.save()
+        val clip = Path().apply { addRoundRect(left, top, right, bottom, radius, radius, Path.Direction.CW) }
+        canvas.clipPath(clip)
 
         // 阈值参考线（虚线）+ 左侧小标签
         val enterY = yFor(enterDb)
@@ -267,17 +263,22 @@ class RssiChartView @JvmOverloads constructor(
         // 两条线贴近时把离开标签放到线下方，避免两个标签压在一起。
         val enterLabelY = enterY - dp(3f)
         val exitLabelY = if (enterY - exitY < dp(30f)) exitY + dp(12f) else exitY - dp(3f)
-        canvas.drawText("进入 $enterDb", left + dp(4f), enterLabelY, enterTextPaint)
-        canvas.drawText("离开 $exitDb", left + dp(4f), exitLabelY, exitTextPaint)
+        canvas.drawText("进入 $enterDb", left + dp(7f), enterLabelY, enterTextPaint)
+        canvas.drawText("离开 $exitDb", left + dp(7f), exitLabelY, exitTextPaint)
+        canvas.restore()
 
         // 横轴时间刻度：三条等距刻度，右端为「现在」，其余为相对右端的秒数。
-        axisTextPaint.textAlign = Paint.Align.CENTER
-        val tickCount = 3
+        val tickCount = 5
         for (i in 0 until tickCount) {
             val frac = i.toFloat() / (tickCount - 1)
             val x = left + frac * (right - left)
             val remainMs = ((1f - frac) * windowMs).toLong()
             val label = if (remainMs == 0L) "现在" else "-${remainMs / 1000}s"
+            axisTextPaint.textAlign = when (i) {
+                0 -> Paint.Align.LEFT
+                tickCount - 1 -> Paint.Align.RIGHT
+                else -> Paint.Align.CENTER
+            }
             canvas.drawText(label, x, bottom + dp(13f), axisTextPaint)
         }
 
@@ -294,7 +295,8 @@ class RssiChartView @JvmOverloads constructor(
 
         // 样本折线；没有样本时只给明确空态文字，不画任何占位曲线。
         if (samples.isEmpty()) {
-            canvas.drawText(emptyText, (left + right) / 2f, (top + bottom) / 2f + dp(4f), emptyPaint)
+            val emptyBaseline = if (enterY - exitY < dp(30f)) top + dp(26f) else (top + bottom) / 2f + dp(4f)
+            canvas.drawText(emptyText, (left + right) / 2f, emptyBaseline, emptyPaint)
             return
         }
         path.reset()

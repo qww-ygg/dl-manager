@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.qinl.car.slim.cloud.CloudBrief
+import com.qinl.car.slim.R
 import com.qinl.car.slim.compat.CredentialManager
 import com.qinl.car.slim.config.SlimTuneConfig
 import com.qinl.car.slim.config.SlimTuneStore
@@ -35,6 +36,7 @@ import com.qinl.car.slim.history.RechargeRecord
 import com.qinl.car.slim.history.ReportAggregator
 import com.qinl.car.slim.history.ReportSummary
 import com.qinl.car.slim.history.TripRecord
+import com.qinl.car.slim.ui.DmUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -91,7 +93,7 @@ class MessagePane(private val activity: Activity, private val changed: () -> Uni
         val pane = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(2), dp(2), dp(2), dp(18))
-            setBackgroundColor(BG)
+            setBackgroundColor(DmUi.color(activity, R.color.dm_bg))
             clipToPadding = false
         }
         pane.addView(heading("操作日志", 23f, INK, true))
@@ -119,7 +121,7 @@ class MessagePane(private val activity: Activity, private val changed: () -> Uni
             textSize = 14f
             setTextColor(INK)
             setHintTextColor(MUTED)
-            setBackgroundColor(SURFACE)
+            background = DmUi.roundedRes(activity, R.color.dm_key_bg, 10, R.color.dm_accent_border)
             setPadding(dp(12), dp(7), dp(12), dp(7))
             setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) commitKeyword() }
             setOnEditorActionListener { _, _, _ -> commitKeyword(); true }
@@ -400,18 +402,16 @@ class MessagePane(private val activity: Activity, private val changed: () -> Uni
 
     private fun paintCell(cell: TextView?, selected: Boolean) {
         if (cell == null) return
-        cell.setTextColor(if (selected) INK else MUTED)
-        cell.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        cell.setBackgroundColor(if (selected) SELECTED else SURFACE)
+        DmUi.paintChip(cell, selected)
         cell.contentDescription = cell.text.toString() + if (selected) "，已选中" else ""
     }
 
     private fun operationCard(entry: Operation, whenText: String): ViewGroup = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(SURFACE)
-        val horizontal = dp(13)
-        setPadding(horizontal, dp(10), horizontal, dp(10))
-        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(2) }
+        background = DmUi.drawable(activity, R.drawable.dm_card)
+        val horizontal = dp(16)
+        setPadding(horizontal, dp(13), horizontal, dp(13))
+        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(10) }
         addView(body("${entry.kind.title} · ${entry.label}", 15f, INK, 0, bold = true))
         addView(body("$whenText · ${entry.channel.ifBlank { "未注明通道" }}", 12f, MUTED, 4))
         addView(body("受理/观察状态：${entry.state.ifBlank { "未注明" }}", 13f, WARN, 5, bold = true))
@@ -611,16 +611,8 @@ class MessagePane(private val activity: Activity, private val changed: () -> Uni
     private fun actionRow(spec: Pair<List<String>, List<() -> Unit>>): LinearLayout =
         actionRow(spec.first.mapIndexed { index, label -> actionButton(label) { spec.second[index]() } })
 
-    private fun actionButton(label: String, onClick: () -> Unit): Button = Button(activity).apply {
-        text = label
-        isAllCaps = false
-        textSize = 13f
-        setTextColor(INK)
-        setBackgroundColor(SURFACE)
-        minHeight = dp(44); minimumHeight = dp(44)
-        setPadding(dp(6), dp(8), dp(6), dp(8))
-        setOnClickListener { onClick() }
-    }
+    private fun actionButton(label: String, onClick: () -> Unit): Button =
+        DmUi.actionButton(activity, label, onClick = onClick)
 
     /** 系统 TextView 做筛选片，选中样式在本地重绘；小屏/大字体用自动拟合（API 26+）避免截断。 */
     private fun chip(text: String, selected: Boolean, onClick: () -> Unit): TextView = object : TextView(activity) {
@@ -642,7 +634,7 @@ class MessagePane(private val activity: Activity, private val changed: () -> Uni
         isClickable = true
         isFocusable = true
         setOnClickListener { onClick() }
-        paintCell(this, selected)
+        DmUi.paintChip(this, selected)
     }
 
     private fun heading(text: String, size: Float, color: Int, bold: Boolean): TextView = TextView(activity).apply {
@@ -651,7 +643,7 @@ class MessagePane(private val activity: Activity, private val changed: () -> Uni
         setPadding(0, dp(2), 0, dp(2))
     }
 
-    private fun sectionTitle(text: String): TextView = heading(text, 14f, INK, true).apply { setPadding(0, dp(15), 0, dp(3)) }
+    private fun sectionTitle(text: String): TextView = heading(text, 14f, ACCENT, true).apply { setPadding(0, dp(18), 0, dp(6)) }
 
     private fun body(text: String, size: Float, color: Int, top: Int, bold: Boolean = false): TextView = TextView(activity).apply {
         this.text = text; textSize = size; setTextColor(color)
@@ -662,12 +654,13 @@ class MessagePane(private val activity: Activity, private val changed: () -> Uni
 
     private fun card(title: String, note: String, bg: Int, tint: Int): LinearLayout = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(bg)
-        val pad = dp(13)
-        setPadding(pad, dp(10), pad, dp(10))
+        background = if (bg == TINT) DmUi.rounded(activity, bg, 14, 0xFFE6D7A6.toInt())
+        else DmUi.drawable(activity, R.drawable.dm_card)
+        val pad = dp(16)
+        setPadding(pad, dp(14), pad, dp(14))
         addView(heading(title, 15f, if (bg == TINT) WARN else INK, true))
         addView(body(note, 12f, tint, 4))
-        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(5) }
+        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(10) }
     }
 
     private fun toast(text: String) { Toast.makeText(activity, text, Toast.LENGTH_SHORT).show() }
@@ -678,12 +671,11 @@ class MessagePane(private val activity: Activity, private val changed: () -> Uni
         private const val LOAD_ERROR = "读取本机记录未完成，请重新读取。"
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
-        private const val BG = 0xFFF4F6F9.toInt()
         private const val SURFACE = 0xFFFFFFFF.toInt()
-        private const val SELECTED = 0xFFE1E8FF.toInt()
-        private const val TINT = 0xFFFFF7E8.toInt()
-        private const val INK = 0xFF111827.toInt()
-        private const val MUTED = 0xFF6B7280.toInt()
-        private const val WARN = 0xFF92400E.toInt()
+        private const val TINT = 0xFFF6EFD8.toInt()
+        private const val INK = 0xFF1B2126.toInt()
+        private const val MUTED = 0xFF6E7982.toInt()
+        private const val WARN = 0xFF8A6200.toInt()
+        private const val ACCENT = 0xFF1B4FBF.toInt()
     }
 }
