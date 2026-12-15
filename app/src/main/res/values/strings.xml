@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 应用名：只保留一个「钥匙」概念，不出现「管家 / 控车 / 迪联」这类旧品牌词。 -->
-    <string name="app_name">钥匙</string>
+    <!-- 应用名：统一显示为 byd控车。 -->
+    <string name="app_name">byd控车</string>
 </resources>

@@ -61,7 +61,9 @@ class QrCloudProvider(private val context: Context) : CloudProvider {
 
     override fun hasAuthorization(): Boolean = runCatching {
         val client = WatchCloud.client() ?: return@runCatching false
-        !client.signToken.isNullOrBlank() && !client.watchImei.isBlank() && WatchCloud.hasSession()
+        // 云端已明确回 9001/9002/9003（被顶号/登录失效）时，盘上的 token 已是死值：
+        // 不再把旧材料当成可用授权，界面改为引导重新扫码；重新扫码成功会清掉该标记。
+        !client.signToken.isNullOrBlank() && !client.watchImei.isBlank() && WatchCloud.hasSession() && !WatchCloud.isLoginLost()
     }.getOrDefault(false)
 
     /** 仅在有已保存会话时恢复/静默刷新，不在打开壳时自动开始扫码或登录。 */
@@ -136,7 +138,10 @@ class QrCloudProvider(private val context: Context) : CloudProvider {
             val c = WatchCloud.client() ?: throw WatchApiError("没有可恢复的扫码会话")
             val bi = SlimQrClient.fetchLegacyMaterial(c)
             if (bi == null) {
-                lastEvent = AuthEvent.Failure("云端暂未返回钥匙材料，请稍后重试")
+                lastEvent = AuthEvent.Failure(
+                    if (WatchCloud.isLoginLost()) "扫码授权已被其他设备顶掉或已失效，请重新扫码授权"
+                    else "云端暂未返回钥匙材料，请稍后重试"
+                )
                 return@withContext state()
             }
             SlimQrClient.save(appCtx, c, bi)

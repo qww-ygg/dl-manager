@@ -1,8 +1,8 @@
-# 精简版 byd控车（mini-slim）· 实现与验收边界
+byd控车· 实现与验收边界
 
 > 本文档随独立工程同步维护，如实记录**已交付**与**尚未交付**两部分。
 > 工程已从 `mini-slim/` 提升到仓库根（Gradle 根目录即 `D:\project\ds-h\dl-manager`），本文所有路径已按新布局更新。
-> 最后核验构建：2026-12-15 10:39（根布局离线重建 `BUILD SUCCESSFUL`；此前 08:31 的 API 30 模拟器冷启动验证见下文）。
+> 最后核验构建：2026-12-15 17:10（根布局离线重建 `0.2.3-legacy / 5` `BUILD SUCCESSFUL`，真机冷启动与扫码恢复验证见 §2.6；此前 08:31 的 API 30 模拟器冷启动验证见下文）。
 
 ## 1. 这是什么
 
@@ -12,7 +12,7 @@
 | 项 | 值 |
 | --- | --- |
 | applicationId | `com.qinl.car.slim` |
-| versionName / versionCode | `0.2.1-legacy` / `3` |
+| versionName / versionCode | `0.2.4-legacy` / `6`（本次提交随版本号末位加一；真机验收的构建包为 `0.2.3-legacy` / `5`，见 §2.6） |
 | minSdk / targetSdk | 25 / 34 |
 | 构建产物 | `app/build/outputs/apk/debug/app-debug.apk`（debug 签名） |
 | 依赖 | coroutines 1.7.3、okhttp 4.12、zxing 3.5.3、security-crypto 1.1.0-alpha06 |
@@ -73,6 +73,21 @@
 - 原来 RSSI 只能在收到车机推送帧时被动读一次。现在 `MiniGattLink` 在链路就绪后启动
   串行 `readRemoteRssi()` 节拍（默认 500ms，可被参数页采样间隔调整，100~60000ms 钳制），
   GATT 忙时跳拍不排队，回调失败/断开自动清标志。
+
+### 2.6 云端扫码授权：9001 顶号处理与授权材料补全（2026-12-15）
+
+- **现象**：同一云端账号下，旧包与精简版互相取钥匙材料会互相顶号，云端回 `HTTP 200 {"code":9001,...}`；
+  此前精简版只把 9002/9003 当登录失效，9001 时界面仍显示「已取得老钥匙密码（legacy）」，且每次 `onResume` 都用旧 token 自动重试，刷出大量 9001。
+- **修复**（`cloud/WatchApiClient.kt`、`cloud/QrCloudProvider.kt`、`cloud/legacy/WatchCloud.kt`、`ui/MainActivity.kt`）：
+  - `business()` 与 `remoteControlResultPlain()` 把 `9001` 与 `9002/9003` 一并登记为登录失效；`sessionDeadOf()` 同步包含 `code=9001`，锁车复核/拉门判据不再对 9001 空转。
+  - `hasAuthorization()` 追加 `!WatchCloud.isLoginLost()`；失效时界面黄条改为「扫码授权已被其他设备顶掉或已失效，请重新扫码授权」。
+  - `onResume()` 自动恢复条件追加 `!WatchCloud.isLoginLost()`：失效后等用户重新扫码，成功取到材料即清除失效标记并恢复正常刷新。
+- **授权材料补全**（`cloud/SlimQrClient.kt`）：`fetchKeyMaterialShared()` 从云端响应深挖并持久化 `auto_type / energy_type / tbox_version / air_type / plate / model / brand`（本次优先、缺失沿用旧会话值），与 `WatchCloud.basicOf` / 旧版 `WatchQrService` 字段对齐；避免只凭默认 `energyType=0 / tboxVersion=1` 取数。
+- **验证（2026-12-15，真机 3B168K001T200000，`0.2.3-legacy / versionCode 5`）**：
+  - `assembleDebug` 离线成功；`aapt dump badging` 确认 `versionCode='5' versionName='0.2.3-legacy'`；`adb install -r` 成功。
+  - 用已被顶号的旧会话冷启动：日志出现 `WatchCloud ⚠ 云端登录失效（code=9001 ...）→ 界面已提示重新扫码`，首页/远程黄条显示重新扫码提示；切后台再回前台 0 次 `WatchApi` 自动重试。
+  - 用户重新用官方 App 扫码授权后（17:12:49 官方 `WatchKeyLoginActivity` 关闭），精简版恢复：首页显示「授权材料已更新；使用新材料时请重新连接蓝牙」与云端车况快照（秦PLUS DM-i，98% / 307 km / 总里程 55681 km，更新于 17:13:03）；远程页「授权：已取得老钥匙密码（legacy）」「钥匙类型：老钥匙（仅云端）」，黄条消失，出现「刷新授权材料」按钮。
+  - **重要边界**：旧包（`com.miktone.dmqtt`）与精简版共用同一云端会话体系，**不要同时让两包取云端数据**，否则会互相顶号回 9001；以精简版为主使用时，官方 App 扫码授权给精简版后，不要再在旧包刷新车况/取材料。
 
 ## 3. 尚未交付（必须如实对待）
 

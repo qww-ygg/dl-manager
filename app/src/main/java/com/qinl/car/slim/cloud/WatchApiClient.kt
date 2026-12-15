@@ -238,7 +238,8 @@ class WatchApiClient(
                会以为云端还能用，而实际上锁车复核、自动解锁兜底全靠它。
                这里登记给界面，由 WatchCloud.loginLostJson() 交给前端显示红条。 */
             val cs = code.toString()
-            if (cs == "9002" || cs == "9003") {
+            // 9001 = 会话被其他手表/官方 App 顶号；9002/9003 = 登录失效。三者都登记给界面提示重新扫码。
+            if (cs == "9001" || cs == "9002" || cs == "9003") {
                 try {
                     com.qinl.car.slim.cloud.legacy.WatchCloud.markLoginLost(cs, res.optString("message"))
                 } catch (_: Throwable) {}
@@ -602,7 +603,7 @@ class WatchApiClient(
         if (code != null && code.toString().isNotEmpty() && code.toString() != "0") {
             // ★ 3.24.16：同一套登录失效登记（见 business()）
             val cs = code.toString()
-            if (cs == "9002" || cs == "9003") {
+            if (cs == "9001" || cs == "9002" || cs == "9003") {
                 try {
                     com.qinl.car.slim.cloud.legacy.WatchCloud.markLoginLost(cs, res.optString("message"))
                 } catch (_: Throwable) {}

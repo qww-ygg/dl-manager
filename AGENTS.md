@@ -4,8 +4,7 @@
 
 ## 0. 项目定位
 
-- 工作目录：`D:\project\ds-h\dl-manager`。目前以本地 Git 仓库管理首版工程基线，初始化分支为 `main`；默认只做本地提交，任何推送到远程都必须先获得明确批准（见第 9 条）。
-- 当前受控主工程：仓库根目录的独立精简版 Android 工程（Gradle + Kotlin，模块 `app/`，`applicationId = com.qinl.car.slim`），由 `mini-slim/` 提升而来，是现在可改、可构建、可安装的主体。
+- 默认只做本地提交，任何推送到远程都必须先获得明确批准（见第 9 条）。
 - 历史研究对象：安卓 App「byd控车」（`com.zcf.dlmanager`，`versionName 1.26.1211` / `versionCode 28`，minSdk 21 / targetSdk 32）；由原 `com.miktone.dmqtt`「迪联管家」脱壳工程改名，Java 参考源码与部分历史文档仍用原名称。该旧 apktool 工程与参考源码已迁入本机 `work/project/`、`work/src/`、`work/mini-app/` 暂存，由维护者后续手动删除，不再作为受控源码。
 - 产物分层：
   - `app/src/main/` —— 精简版受控源码、资源、清单与原生库（Gradle 根为仓库根）。
@@ -121,7 +120,7 @@ java --enable-native-access=ALL-UNNAMED -Xmx4g -cp $jar jadx.cli.JadxCLI -d .\sr
 - 不在 `/system`、`/vendor`、`/data/system` 下留任何改动；不全局关 SELinux；不装常驻注入进程。
 - 不删除、不覆盖原版 APK 副本。
 
-## 9. 提交规则：本地提交 + 版本号末位加一
+## 9. 提交与本地编译规则：本地提交 + 版本号末位加一
 
 ### 9.1 推送远程：必须明确批准
 
@@ -150,4 +149,16 @@ java --enable-native-access=ALL-UNNAMED -Xmx4g -cp $jar jadx.cli.JadxCLI -d .\sr
   ```powershell
   git diff --cached -- app/build.gradle
   Select-String -Path app\build.gradle -Pattern 'versionName\s+"([^"]+)"|versionCode\s+(\d+)'
+  ```
+
+### 9.4 本地编译 APK 时同样先加一
+
+- **每次在本地编译 APK（任何产出 APK 的 Gradle 构建，如 `:app:assembleDebug`、`:app:assembleRelease`），构建前先把版本号末位加一**：`app/build.gradle` 的 `versionName` 最后一段数字 +1、`versionCode` +1，再执行构建；产出的 APK 里 `versionName` / `versionCode` 必须体现加一后的值。
+- 与 9.3 的提交加一**各自独立、可以叠加**：例如当前 `0.2.1-legacy / 3`，本地编译一次后为 `0.2.2-legacy / 4`；随后提交再按 9.3 加一为 `0.2.3-legacy / 5`。同一次构建的失败重试不重复加一，新发起一次构建才加。
+- 不产出 APK 的命令（`clean`、`tasks`、`--dry-run`、只跑 lint/测试等）不用加。
+- 版本号改动同样要同步到 `README.md` 与 `docs/06-精简版mini-slim实现与验收.md` 的当前版本号，保持一致；`-legacy` 后缀保留，前几段不动。
+- 构建后核验 APK 内版本号（仓库根目录）：
+
+  ```powershell
+  & "$env:ANDROID_HOME\build-tools\<版本>\aapt.exe" dump badging app\build\outputs\apk\debug\app-debug.apk | Select-String "versionName|versionCode"
   ```

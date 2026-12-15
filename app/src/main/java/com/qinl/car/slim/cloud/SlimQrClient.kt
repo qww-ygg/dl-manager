@@ -130,6 +130,18 @@ internal fun fetchKeyMaterialShared(client: WatchApiClient): JSONObject? {
         val keyNo = deep(v, arrayOf("empowerBluetoothKeyNo", "keyNumber")).ifEmpty { deep(w, arrayOf("empowerBluetoothKeyNo", "keyNumber")) }
         val vin = deep(v, arrayOf("vin", "vehicleVin")).ifEmpty { deep(w, arrayOf("vin", "vehicleVin")) }
         val ownerPhone = deep(v, PHONE_KEYS).ifEmpty { deep(w, PHONE_KEYS) }
+        // 车况/云控入参三件套 + 车牌/车型/空调类型：与旧 WatchQrService.fetchKeyMaterial 同源深挖。
+        // 不落盘这些字段，WatchCloud.basicOf 只能回落默认 energyType=0/tboxVersion=1，
+        // 云端可能因此回 code=29 空快照；同时车况卡也拿不到车牌/车型。
+        val autoType = deep(v, arrayOf("autoType")).ifEmpty { deep(w, arrayOf("autoType")) }
+        val energyType = deep(v, arrayOf("energyType")).ifEmpty { deep(w, arrayOf("energyType")) }
+        val tboxVersion = deep(v, arrayOf("tboxVersion")).ifEmpty { deep(w, arrayOf("tboxVersion")) }
+        val airType = deep(v, arrayOf("airType")).ifEmpty { deep(w, arrayOf("airType")) }
+        val plate = deep(v, PLATE_KEYS).ifEmpty { deep(w, PLATE_KEYS) }
+        val model = deep(v, MODEL_KEYS).ifEmpty { deep(w, MODEL_KEYS) }
+        val brand = deep(v, arrayOf("vehicleBrand", "vehicle_brand", "brandFlag")).ifEmpty { deep(w, arrayOf("vehicleBrand", "vehicle_brand", "brandFlag")) }
+        val oldSession = try { JSONObject(CredentialManager.get(WatchQrService.SESSION_KEY, "{}")) } catch (_: Throwable) { JSONObject() }
+        fun pick(fresh: String, k: String): String = fresh.ifEmpty { oldSession.optString(k, "").trim() }
         val candidateSet = LinkedHashSet<String>()
         fun phoneCands(x: Any?) {
             if (x == null) return
@@ -149,10 +161,26 @@ internal fun fetchKeyMaterialShared(client: WatchApiClient): JSONObject? {
             if (keyNo.toLongOrNull() != null) put("empowerBluetoothKeyNo", keyNo.toLong())
             put("vin", vin)
             put("family", if (proto == "1" && state == "1" && dk.isNotEmpty()) "dk" else "legacy")
+            // 本次材料优先；静默刷新时云端可能不再下发这些字段，沿用会话里已有的值，避免覆盖成空。
+            put("autoType", pick(autoType, "auto_type"))
+            put("energyType", pick(energyType, "energy_type"))
+            put("tboxVersion", pick(tboxVersion, "tbox_version"))
+            put("airType", pick(airType, "air_type"))
+            put("plate", pick(plate, "plate"))
+            put("model", pick(model, "model"))
+            put("brand", pick(brand, "brand"))
         }
     }
 
     private val PHONE_KEYS = arrayOf("shared_bt_phone", "phone", "mobile", "phoneNo", "userPhone", "mobilePhone", "bluetoothPhone", "btPhone", "account", "username", "phoneNumber")
+    private val PLATE_KEYS = arrayOf(
+        "autoPlate", "plateNo", "plateNumber", "plate", "licensePlate",
+        "auto_plate", "carPlate", "vehiclePlate", "carNumber"
+    )
+    private val MODEL_KEYS = arrayOf(
+        "modelName", "displayModelName", "vehicleName", "model", "model_name",
+        "vehicleModel", "seriesName", "autoTypeName", "brandName", "vehicleTypeName", "autoType"
+    )
 
 internal fun saveShared(client: WatchApiClient, bi: JSONObject) {
         val dk = bi.optString("dk", "")
@@ -178,7 +206,7 @@ internal fun saveShared(client: WatchApiClient, bi: JSONObject) {
             CredentialManager.put(CredentialManager.BLE_TARGET_MAC, bound)
         }
         CredentialManager.put(com.qinl.car.slim.compat.BleRuntime.KEY_SRC, "扫码授权")
-        CredentialManager.put(WatchQrService.SESSION_KEY, sessionJson(client, vin))
+        CredentialManager.put(WatchQrService.SESSION_KEY, sessionJson(client, vin, bi))
         // 老钥匙 uid11 来自本次云端材料的车主手机号或协议给出的候选；仅写本机加密存储，绝不打日志。
         val owner = bi.optString("ownerPhone", "").trim()
         val allPhones = bi.optJSONArray("phoneCandidates")?.let { arr -> (0 until arr.length()).map { arr.optString(it, "").trim() } }.orEmpty()
@@ -192,11 +220,23 @@ internal fun saveShared(client: WatchApiClient, bi: JSONObject) {
         }
     }
 
-private fun sessionJson(c: WatchApiClient, vin: String): String = JSONObject().apply {
+private fun sessionJson(c: WatchApiClient, vin: String, bi: JSONObject? = null): String = JSONObject().apply {
         fun field(k: String, v: Any?) { if (v != null && v.toString().isNotEmpty()) put(k, v.toString()) }
         field("watch_imei", c.watchImei); field("sign_token", c.signToken); field("encry_token", c.encryToken)
         field("app_channel", c.appChannel); field("identifier", c.identifier); field("identifier_type", c.identifierType)
         field("objective", vin.ifEmpty { c.objective }); field("vehicle_brand", c.vehicleBrand)
         field("app_version", c.appVersion); field("soft_type", c.softType); field("terminal_type", c.terminalType)
         field("pass_word", c.passWord); field("support", c.support)
+        // 与 legacy WatchQrService.sessionJson 对齐：车况/云控三件套 + airType + 车牌/车型/品牌。
+        // 本次材料优先；没有则保留会话里已有的值（静默刷新不应把旧值抹掉）。
+        val old = try { JSONObject(CredentialManager.get(WatchQrService.SESSION_KEY, "{}")) } catch (_: Throwable) { JSONObject() }
+        fun keep(k: String, v: String) { field(k, v.ifEmpty { old.optString(k, "") }) }
+        keep("auto_type", bi?.optString("autoType", "").orEmpty())
+        keep("energy_type", bi?.optString("energyType", "").orEmpty())
+        keep("tbox_version", bi?.optString("tboxVersion", "").orEmpty())
+        keep("air_type", bi?.optString("airType", "").orEmpty())
+        keep("plate", bi?.optString("plate", "").orEmpty())
+        keep("model", bi?.optString("model", "").orEmpty())
+        keep("brand", bi?.optString("brand", "").orEmpty())
+        try { put("time_base", c.timeBase) } catch (_: Throwable) {}
     }.toString()

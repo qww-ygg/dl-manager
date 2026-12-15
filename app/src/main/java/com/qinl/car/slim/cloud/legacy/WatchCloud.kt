@@ -361,7 +361,7 @@ object WatchCloud {
      */
     fun sessionDeadOf(e: Throwable): Boolean {
         val m = e.message ?: return false
-        return m.contains("code=9002") || m.contains("code=9003")
+        return m.contains("code=9001") || m.contains("code=9002") || m.contains("code=9003")
     }
 
     /** 从托管会话（加密落盘的 ble_watch_session）恢复一个可直接打端点的客户端。 */

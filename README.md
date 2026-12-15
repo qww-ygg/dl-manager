@@ -1,6 +1,6 @@
-# byd控车 · 精简版独立工程（根目录）
+# byd控车
 
-仓库根目录现为**独立、自包含**的精简版 Android 工程（Gradle + Kotlin，模块 `app/`，`applicationId = com.qinl.car.slim`，`versionName 0.2.1-legacy` / `versionCode 3`，minSdk 25 / targetSdk 34），由 `mini-slim/` 提升而来，是当前可改、可构建、可安装的主体。详见[精简版实现与验收](docs/06-精简版mini-slim实现与验收.md)。
+仓库根目录现为**独立、自包含**的精简版 Android 工程（Gradle + Kotlin，模块 `app/`，`applicationId = com.qinl.car.slim`，`versionName 0.2.4-legacy` / `versionCode 6`，minSdk 25 / targetSdk 34），由 `mini-slim/` 提升而来，是当前可改、可构建、可安装的主体。详见[精简版实现与验收](docs/06-精简版mini-slim实现与验收.md)。
 
 历史研究对象「byd控车（原迪联管家）」的 apktool 回编工程（`com.zcf.dlmanager`，versionName 1.26.1211 / versionCode 28，minSdk 21 / targetSdk 32）与 jadx 参考源码已迁入本机 `work/project/`、`work/src/`、`work/mini-app/` 暂存，由维护者后续手动删除；本仓库不再跟踪它们。应用已脱百度加固；本仓库只跟踪当前根工程的源码、资源、配置、文档，不提交调试材料与构建产物。
 

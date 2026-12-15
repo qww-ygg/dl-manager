@@ -26,6 +26,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.qinl.car.slim.R
 import com.qinl.car.slim.ble.BleBinding
 import com.qinl.car.slim.ble.BleLink
 import com.qinl.car.slim.ble.BleSnapshot
@@ -138,7 +139,9 @@ class MainActivity : Activity() {
         // SlimCore 在 onStart 前已初始化加密存储。仅恢复旧扫码会话的钥匙材料；不会自动发网络车控。
         if (store.state.value.core.wired) store.start(scope)
         scope.launch {
-            if (!core.qrPending && (core.auth.hasDk || core.auth.hasLegacyPassword)) refreshCore()
+            // 会话被顶号/登录失效后不再用旧 token 自动重试；等用户重新扫码（成功后清掉该标记）。
+            if (!core.qrPending && (core.auth.hasDk || core.auth.hasLegacyPassword) &&
+                !com.qinl.car.slim.cloud.legacy.WatchCloud.isLoginLost()) refreshCore()
         }
         syncAutoPreview()
     }
@@ -164,7 +167,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(BG); setPadding(dp(20), dp(28), dp(20), 0)
         }
-        header = TextView(this).apply { textSize = 26f; setTextColor(INK); typeface = Typeface.DEFAULT_BOLD; text = "钥匙" }
+        header = TextView(this).apply { textSize = 26f; setTextColor(INK); typeface = Typeface.DEFAULT_BOLD; text = getString(R.string.app_name) }
         root.addView(header)
         root.addView(TextView(this).apply { text = "精简版 · 手动控车"; textSize = 12f; setTextColor(MUTED); setPadding(0, dp(2), 0, dp(14)) })
         tabBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
