@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      主题只用系统 Material 浅色底 + 无 ActionBar：界面完全由 MainActivity 程序化搭建，
+      不引 appcompat / material，因此这里不写任何 AppCompat 主题项。
+      底色与界面根容器一致，避免启动时先黑一帧再变浅。
+    -->
+    <style name="Theme.Slim" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFF4F6F9</item>
+        <item name="android:colorBackground">#FFF4F6F9</item>
+        <item name="android:statusBarColor">#FFF4F6F9</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#FFFFFFFF</item>
+        <item name="android:colorAccent">#FF1F6FEB</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

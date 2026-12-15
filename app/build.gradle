@@ -1,0 +1,68 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.qinl.car.slim'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.qinl.car.slim"
+        minSdk 25
+        targetSdk 34
+        versionCode 2
+        versionName "0.2.0-legacy"
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+            // 与参考实现并存安装：仅包名隔离，签名用默认 debug key；真机验证阶段再谈发布签名。
+        }
+        release {
+            minifyEnabled false
+            // 本阶段不提供签名配置：产物为 app-release-unsigned.apk，文件名即状态，
+            // 不回落 debug 密钥冒充发布包。
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            java {
+                // 独立工程自包含；源码不再引用 work 或旧应用树。
+                srcDirs 'src/main/java'
+            }
+            assets.srcDirs = ['src/main/assets']
+        }
+    }
+    packaging { jniLibs { useLegacyPackaging false } }
+    kotlinOptions { jvmTarget = '17' }
+
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+configurations.configureEach {
+    // 离线缓存里没有 kotlin-stdlib-jdk8:1.8.20（协程 1.7.3 声明的版本）。
+    // jdk8/jdk7 只是 stdlib 的兼容垫片，统一钉到缓存里已有的 1.8.22，
+    // 语言层仍是 1.9.22 —— 不引入任何新下载。
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'org.jetbrains.kotlin' &&
+            details.requested.name in ['kotlin-stdlib-jdk8', 'kotlin-stdlib-jdk7']) {
+            details.useVersion '1.8.22'
+        }
+    }
+}
+
+dependencies {
+    // 协程、原车云 HTTP 客户端、扫码与本地加密凭据；界面为原生 View，不引入旧的 UI 与服务组件。
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'com.google.zxing:core:3.5.3'
+    implementation 'androidx.security:security-crypto:1.1.0-alpha06'
+}

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  精简壳清单 —— 只声明「钥匙 / 远程 / 设置」这条链路现在或接入内核后真正需要的能力。
+  刻意不声明的东西（与参考工程对照）：存储读写、悬浮窗、通知监听、查询全部已安装应用、
+  自启动、精确闹钟、后台服务。内核接入后若确需前台服务（自动感应需要常驻），
+  只加 android.permission.FOREGROUND_SERVICE + CONNECTED_DEVICE 与一个专属 Service，
+  不恢复参考工程里的任何旧组件。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 云端授权/远程控车（内核接入后使用） -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- BLE：Android 12+ 用 SCAN/CONNECT，并且明确 neverForLocation，不借扫描拿定位 -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- Android 11 及以下：BLE 扫描必须定位权限；经典蓝牙开关需要 BLUETOOTH/ADMIN -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="30" />
+
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="true" />
+
+    <application
+        android:label="@string/app_name"
+        android:allowBackup="false"
+        android:supportsRtl="false"
+        android:usesCleartextTraffic="false"
+        android:theme="@style/Theme.Slim">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Slim">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

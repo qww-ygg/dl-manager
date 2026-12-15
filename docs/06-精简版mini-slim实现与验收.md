@@ -1,0 +1,132 @@
+# 精简版 byd控车（mini-slim）· 实现与验收边界
+
+> 本文档随独立工程同步维护，如实记录**已交付**与**尚未交付**两部分。
+> 工程已从 `mini-slim/` 提升到仓库根（Gradle 根目录即 `D:\project\ds-h\dl-manager`），本文所有路径已按新布局更新。
+> 最后核验构建：2026-12-15 10:39（根布局离线重建 `BUILD SUCCESSFUL`；此前 08:31 的 API 30 模拟器冷启动验证见下文）。
+
+## 1. 这是什么
+
+本仓库根目录的 `app/` 是一个**独立、自包含**的 Android 工程（Gradle + Kotlin，原生 View），
+不再与旧 apktool 回编工程互相引用、不互相覆盖；旧 `project/`、`src/` 等已迁入本机 `work/` 暂存（见 §1.1）。
+
+| 项 | 值 |
+| --- | --- |
+| applicationId | `com.qinl.car.slim` |
+| versionName / versionCode | `0.2.0-legacy` / `2` |
+| minSdk / targetSdk | 25 / 34 |
+| 构建产物 | `app/build/outputs/apk/debug/app-debug.apk`（debug 签名） |
+| 依赖 | coroutines 1.7.3、okhttp 4.12、zxing 3.5.3、security-crypto 1.1.0-alpha06 |
+
+它复用了原「迪联管家」工程的**协议/阈值/常量/判断规则作为静态参考**，但 UI、会话、存储与
+判定入口都是精简版自有的实现，不是把原版 Activity 原样搬过来。
+
+### 1.1 目录迁移说明
+
+2026-12-15 目录结构调整：`mini-slim/` 内容提升为仓库根工程（`app/`、`gradle/`、`gradlew`、`gradlew.bat`、`build.gradle`、`settings.gradle`、`gradle.properties`），原 `mini-slim/` 空目录已删除。旧主工程 `project/`、`src/` 与参考实现 `mini-app/` 暂存于本机 `work/project/`、`work/src/`、`work/mini-app/`（被 `.gitignore` 忽略，后续由维护者手动删除）；因此本仓库受控内容现为根 `app/` + `docs/` + 根配置。
+
+## 2. 已完成并能离线验证
+
+### 2.1 可构建、可安装、可冷启动
+
+- 离线构建命令（本机缓存 + JDK17 + AAPT2 覆盖）：
+
+  ```powershell
+  $env:JAVA_HOME=(Resolve-Path '.\work\toolchains\jdk17').Path
+  $env:ANDROID_HOME=(Resolve-Path '.\.tools\android-sdk').Path
+  $env:ANDROID_SDK_ROOT=$env:ANDROID_HOME
+  $env:GRADLE_USER_HOME=(Resolve-Path '.\work\gradle-home-run').Path
+  & '.\gradlew.bat' --offline --console=plain :app:assembleDebug `
+      --project-prop "android.aapt2FromMavenOverride=D:/project/ds-h/dl-manager/.tools/android-sdk/build-tools/34.0.0/aapt2.exe"
+  ```
+
+- 验证记录：`assembleDebug` 成功；`adb install -r` 成功；`monkey` 冷启动成功，
+  进程存活（`pidof com.qinl.car.slim` 非空），无 `FATAL EXCEPTION`。
+
+### 2.2 五个页面壳（原生 View）
+
+| Tab | 已交付内容 |
+| --- | --- |
+| 首页 | 车辆状态卡（胶囊）、九键车辆控制、远程空调、环境与健康（八项读数）、车况详情（二十项读数）、四轮胎压 + 车况刷新入口（数据仍受真实授权与车况通道限制，缺失项如实显示未上报） |
+| 蓝牙钥匙 | 阈值双柄滑条、10 dB 互锁、滑条会话锁、通道模式、三个自动开关、采样/冷却、滤波/抑制、口袋补偿、RSSI 波形、保存/恢复默认；下方为数字钥匙/车辆状态/蓝牙连接/蓝牙操作区 |
+| 远程 | 授权二维码、钥匙材料、云端控车入口 |
+| 消息 | 本机操作日志（筛选、关键词、清空、导出/分享）、云端车况快照、行程与补能历史、离车联动与自动感应（只读状态卡）、报表 |
+| 设置 | 参数草稿、偏好、诊断信息 |
+
+### 2.3 蓝牙页「能看、能改、能存」
+
+- 阈值（进入/离开）按原版常量 `-68 / -85`，`MIN_GAP=10` 互锁；保存前做范围与间隔校验。
+- 参数落盘到本壳自己的 `dm_ble_tune` 偏好文件，**不读写旧版加密凭据**。
+- 波形只显示真实注入/主动读到的 RSSI，无读数时保持空态，不合成占位曲线。
+
+### 2.4 前台只读自动感应「预演」层（新增）
+
+- 新增 `auto/ForegroundAutoObserver.kt`：把真实前台 GATT RSSI 喂给纯 Kotlin 判定核
+  `AutoObserveJudge`，只输出 `Observation` 提示，**不持有蓝牙/网络/命令出口，不发送任何车控**。
+- 判定核逐句对照旧原版 `BleAutoJudge.onSample/judge` 的 RSSI 路径：
+  预热 1s → 阈值装配 → EMA/离群钳制 → 2 帧/2s 信号确认 → 解锁门控 → 离开确认 →
+  20s 保护窗 / 60s 重复静默 / 20s 冷却。
+- 离线自检 `AutoObserveSelfTest.kt`（纯 JVM）与新增的
+  `ForegroundAutoObserverSelfTest.kt` 均可离线编译运行；后者的 6 组检查当前全部通过。
+
+### 2.5 GATT 主动 RSSI 节拍（修复硬阻断）
+
+- 原来 RSSI 只能在收到车机推送帧时被动读一次。现在 `MiniGattLink` 在链路就绪后启动
+  串行 `readRemoteRssi()` 节拍（默认 500ms，可被参数页采样间隔调整，100~60000ms 钳制），
+  GATT 忙时跳拍不排队，回调失败/断开自动清标志。
+
+## 3. 尚未交付（必须如实对待）
+
+### 3.1 自动感应只到「观察」，不到「动作」
+
+- 三个自动开关当前是**配置位**，只驱动前台预演；`AutoObserveJudge` 目前只被
+  `ForegroundAutoObserver` 与测试引用。**没有**把 `READY_UNLOCK / READY_LOCK` 接到
+  `controller.send(Unlock/Lock)` 的自动执行路径。
+- 未接入：传感器口袋补偿/口袋静默、自适应滞回与中位滤波（默认关，仅保留公式）、
+  云端解锁分支、断链兜底、锁后复核、抖动熔断、拉门上电、微动解锁。
+- 未做后台保活：判定只在 Activity 前台且蓝牙已认证时工作，切后台即暂停。
+
+### 3.2 实车 / 实账号未验收
+
+- 真实授权二维码、取钥匙、云端控车、实车 BLE/GATT、自动/后台行为**均未在实车或真实账号上验收**。
+- 车况快照（`locked/powered/engine` 等）只来自云端/蓝牙回读，空态用「未知/未接入」显示，不填假值。
+
+### 3.3 参数口径与原版并不一一对应
+
+- 采样间隔、冷却、滤波窗口/死区、抑制带宽/保持、口袋补偿这一组是本壳**自有口径**；
+  界面已明确标注「未证明与原版一一对应」。只有进入/离开阈值与 10dB 互锁按原版常量。
+- 波形窗口为 60s；原版 600s 窗口未验证，不能断言等价。
+
+## 4. 实车验证清单（尚未执行）
+
+1. 用真实账号完成扫码授权并拿到钥匙材料。
+2. 蓝牙连接实车，确认「老钥匙 PWD / DK 新协议」握手通过与车机 MAC。
+3. 手动解锁/落锁/寻车/双闪，逐项核对 logcat 与车机回执，确认无重放、无漏帧。
+4. 打开蓝牙页「自动判定待命 + 走近观察 + 离车观察」，观察预演提示是否随真实走近/远离变化，
+   确认它**只提示、不自动锁车/解锁**。
+5. 验证参数页「保存」只写本机文件，不改变车辆行为；恢复默认二次确认生效。
+6. 需要真实自动动作时，另行确认原版判定 + 云端状态门控，再单独接入执行路径。
+
+## 5. 关键代码索引（本壳）
+
+| 关注点 | 位置 |
+| --- | --- |
+| 应用入口 / 五页装配 | `app/src/main/java/com/qinl/car/slim/ui/MainActivity.kt` |
+| 蓝牙调参页 + 预演显示 | `app/src/main/java/com/qinl/car/slim/ui/hub/TunePane.kt` |
+| 首页（状态/车控/空调/环境/详情/胎压） | `app/src/main/java/com/qinl/car/slim/ui/hub/HomePane.kt` |
+| 消息页（操作日志/快照/历史/联动/报表） | `app/src/main/java/com/qinl/car/slim/ui/hub/MessagePane.kt` |
+| 前台只读预演会话 | `app/src/main/java/com/qinl/car/slim/auto/ForegroundAutoObserver.kt` |
+| 纯 Kotlin 判定核 | `app/src/main/java/com/qinl/car/slim/auto/AutoObserveJudge.kt` |
+| 判定参数（阈值/EMA/冷却/保护） | `app/src/main/java/com/qinl/car/slim/auto/AutoObserveConfig.kt` |
+| 蓝牙 GATT / 主动 RSSI | `app/src/main/java/com/qinl/car/slim/ble/MiniGattLink.kt` |
+| 蓝牙控制器 / 控车入口 | `app/src/main/java/com/qinl/car/slim/ble/MiniBleController.kt` |
+| 判定核离线自检 | `app/src/test/java/com/qinl/car/slim/auto/AutoObserveSelfTest.kt` |
+| 预演会话离线自检 | `app/src/test/java/com/qinl/car/slim/auto/ForegroundAutoObserverSelfTest.kt` |
+
+## 6. 离线自检运行方式
+
+```powershell
+Set-Location '.\work\slim-observer-test'
+& '.\run.ps1' all   # 编译 auto 包 + 运行 ForegroundAutoObserverSelfTest（6 组）
+```
+
+判定核本身的历史自检沿用 `work/mini-auto/build.ps1`（`Action=all`）。

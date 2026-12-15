@@ -107,5 +107,13 @@ coverage/
 # 例如 project/unknown/META-INF/com/android/build/ 内的应用元数据应保留。
 /build/
 
+# ── 精简版独立工程（已从 mini-slim/ 提升到仓库根）────────────────────────
+# 根目录的 Gradle / Kotlin 构建缓存与 app 模块输出不入库；受控源码在 app/src/。
+/.gradle/
+/.kotlin/
+/app/build/
+/app/.kotlin/
+local.properties
+
 # 说明：project/ 内的 PNG、MP3、.so、smali、XML 与 assets/dexopt 的
 # baseline.prof/profm 是应用工程资产，须随代码版本管理，不能按后缀全局忽略。

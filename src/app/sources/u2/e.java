@@ -1,5 +1,0 @@
-package u2;
-
-/* JADX INFO: loaded from: D:\project\ds-h\dl-manager\work\dump\d01_0x729ad538d000_3656232.dex */
-public interface e<P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, R> {
-}

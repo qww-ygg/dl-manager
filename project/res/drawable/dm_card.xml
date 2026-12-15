@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<shape android:shape="rectangle"
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient android:startColor="@color/dm_card_top" android:endColor="@color/dm_card_bottom" android:angle="270.0" />
-    <corners android:radius="@dimen/dm_radius_lg" />
-    <stroke android:width="0.75dip" android:color="@color/dm_border" />
-</shape>

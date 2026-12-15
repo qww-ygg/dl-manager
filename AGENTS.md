@@ -5,21 +5,22 @@
 ## 0. 项目定位
 
 - 工作目录：`D:\project\ds-h\dl-manager`。目前以本地 Git 仓库管理首版工程基线，初始化分支为 `main`；仅本地提交，不推送。
-- 研究对象：安卓 App「迪联管家」（`com.miktone.dmqtt`，`versionName 1.26.1211` / `versionCode 28`，minSdk 21 / targetSdk 32）。
-- 目标：拿到可读、可改、可重建的工程，后续按需自行修改功能。
+- 当前受控主工程：仓库根目录的独立精简版 Android 工程（Gradle + Kotlin，模块 `app/`，`applicationId = com.qinl.car.slim`），由 `mini-slim/` 提升而来，是现在可改、可构建、可安装的主体。
+- 历史研究对象：安卓 App「byd控车」（`com.zcf.dlmanager`，`versionName 1.26.1211` / `versionCode 28`，minSdk 21 / targetSdk 32）；由原 `com.miktone.dmqtt`「迪联管家」脱壳工程改名，Java 参考源码与部分历史文档仍用原名称。该旧 apktool 工程与参考源码已迁入本机 `work/project/`、`work/src/`、`work/mini-app/` 暂存，由维护者后续手动删除，不再作为受控源码。
 - 产物分层：
-  - `src/` —— jadx 反编译出的 Java 源码（只读参考，不手改后回编）。
-  - `smali/` —— apktool 反编译出的 smali + 资源（**真正要改、要回编的那一份**）。
+  - `app/src/main/` —— 精简版受控源码、资源、清单与原生库（Gradle 根为仓库根）。
+  - `project/`、`src/` —— 历史 apktool 工程与 jadx 参考源码；现已暂存到 `work/`，仅作查阅，不参与当前构建。
   - `docs/` —— 结论与方法论文档。
-  - `work/` —— 本地产物（回编缓存、APK、反编译临时目录、抓包、日志、脚本、备份、签名材料）。整棵目录不入库，任务结束不清理历史证据或备份。
+  - `work/` —— 本地产物（回编缓存、APK、反编译临时目录、抓包、日志、脚本、备份、签名材料、旧工程暂存）。整棵目录不入库，任务结束不清理历史证据或备份。
   - `.tools/` —— 本地工具链（jadx 等），不进版本库。
 
 ## 0.1 Git 与首版边界
 
 - `.gitignore` 位于仓库根目录。`work/`、`.tools/`、`.venv/` 整树忽略；后者两棵目录不随提交分发，按本机工具和依赖恢复。
-- Git 只跟踪 `project/` 可回编工程、`src/` 参考源码、`docs/`、`AGENTS.md`、`README.md` 与 `.gitignore`。这些受控源码与文档在工作区和暂存区直接维护。
-- 新构建、回编缓存、临时 dex/APK、日志、截图、抓包、dump、一次性脚本一律写入 `work/`；apktool 回编使用 `work/staging/` 的本地工作副本，避免在受控源树留下 `project/build/`。
-- 每次修改后，只暂存本次需要的代码与文档。提交前核对暂存清单，确保没有 `work/`、`.tools/`、`.venv/`、签名材料、设备标识或临时日志。默认仅本地提交，推送须单独确认；`work/bak/` 保留但不进入提交。
+- Git 当前跟踪仓库根的独立工程（`app/`、`gradle/`、`gradlew`、`gradlew.bat`、`build.gradle`、`settings.gradle`、`gradle.properties`）、`docs/`、`AGENTS.md`、`README.md` 与 `.gitignore`。这些受控源码与文档在工作区和暂存区直接维护。
+- 旧 apktool 工程（`project/`）与 jadx 参考源码（`src/`）已迁出受控树，留在本机 `work/project/`、`work/src/`；若后续需要重新纳入受控，须先把它们移回根目录并同步恢复 `.gitignore` 与文档说明。
+- 构建、回编缓存、临时 dex/APK、日志、截图、抓包、dump、一次性脚本一律写入 `work/`；当前根工程的 Gradle 构建缓存 `app/build/`、`.gradle/`、`.kotlin/` 与 `local.properties` 已被 `.gitignore` 忽略。
+- 每次修改后，只暂存本次需要的代码与文档。提交前核对暂存清单，确保没有 `work/`、`.tools/`、`.venv/`、构建产物、签名材料、设备标识或临时日志。默认仅本地提交，推送须单独确认；`work/bak/` 保留但不进入提交。
 
 ## 1. 反编译：用 REA 辅助
 
@@ -65,7 +66,8 @@ java --enable-native-access=ALL-UNNAMED -Xmx4g -cp $jar jadx.cli.JadxCLI -d .\sr
 
 ## 3. 修改与回编
 
-- 改功能只改 `smali/`（或 apktool 工程里的 `res/`、`AndroidManifest.xml`）。
+- 当前根工程（Kotlin/Gradle）的功能修改直接改 `app/src/main/`，然后 `:app:assembleDebug` 构建、安装验证；这是当前主路径。
+- 历史 apktool 工程已迁入 `work/project/`，仅在需要查阅或重新纳入受控时按 `docs/04-修改与回编流程.md` 的回编流程处理（改 `smali/`、`res/`、`AndroidManifest.xml`），不参与当前根工程构建。
 - 回编 → 签名 → 装机验证：可复用的方法与脱敏摘要写进 `docs/`，原始输出、临时脚本、构建包与日志写进 `work/`。
 - 原版 APK 必须留一份只读副本（`work/orig/`），任何回编都从副本出发，不要覆盖原包。
 - 签名用自建 keystore 存 `work/`，**不要**把 keystore / 密码写进 `docs/` 或提交。
@@ -98,7 +100,9 @@ java --enable-native-access=ALL-UNNAMED -Xmx4g -cp $jar jadx.cli.JadxCLI -d .\sr
   - `docs/01-包结构与脱壳结论.md` —— 清单、组件、启动链与历史脱壳结论
   - `docs/02-通信协议与关键常量.md` —— MQTT / HUD 网络 / BLE 的静态观察与边界
   - `docs/03-关键类与方法索引.md` —— 定位表（类名 → 作用 → 关键方法）
-  - `docs/04-修改与回编流程.md` —— 从 smali 改动到本地回编、签名与设备验证
+  - `docs/04-修改与回编流程.md` —— 历史 apktool 工程（现暂存于 `work/project/`）的 smali 回编、签名与设备验证流程
+  - `docs/05-改包名与应用名.md` —— 历史改包名与模拟器验证记录
+  - `docs/06-精简版mini-slim实现与验收.md` —— 当前根工程（独立精简版）的实现、验收边界与实车待测项
 - 中间分析产物（反编译临时树、抓包原始文件、日志）放 `work/`，不进 `docs/`。
 
 ## 7. 备份
