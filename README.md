@@ -1,6 +1,6 @@
 # byd控车
 
-仓库根目录现为**独立、自包含**的精简版 Android 工程（Gradle + Kotlin，模块 `app/`，`applicationId = com.qinl.car.slim`，`versionName 0.2.10-legacy` / `versionCode 12`，minSdk 25 / targetSdk 34），由 `mini-slim/` 提升而来，是当前可改、可构建、可安装的主体。详见[精简版实现与验收](docs/06-精简版mini-slim实现与验收.md)。
+仓库根目录现为**独立、自包含**的精简版 Android 工程（Gradle + Kotlin，模块 `app/`，`applicationId = com.qinl.car.slim`，`versionName 0.2.11-legacy` / `versionCode 13`，minSdk 25 / targetSdk 34），由 `mini-slim/` 提升而来，是当前可改、可构建、可安装的主体。详见[精简版实现与验收](docs/06-精简版mini-slim实现与验收.md)；改代码前先看[软件架构图](docs/07-软件架构图.md)。
 
 历史研究对象「byd控车（原迪联管家）」的 apktool 回编工程（`com.zcf.dlmanager`，versionName 1.26.1211 / versionCode 28，minSdk 21 / targetSdk 32）与 jadx 参考源码已迁入本机 `work/project/`、`work/src/`、`work/mini-app/` 暂存，由维护者后续手动删除；本仓库不再跟踪它们。应用已脱百度加固；本仓库只跟踪当前根工程的源码、资源、配置、文档，不提交调试材料与构建产物。
 
@@ -93,6 +93,7 @@ apksigner.bat sign --ks $env:DL_KEYSTORE --ks-pass env:DL_KS_PASS `
 - [04 修改与回编流程](docs/04-修改与回编流程.md) —— 历史 apktool 工程回编完整命令与常见问题
 - [05 改包名与应用名](docs/05-改包名与应用名.md) —— 新旧标识对应、迁移范围、构建与模拟器验证记录
 - [06 精简版mini-slim实现与验收](docs/06-精简版mini-slim实现与验收.md) —— 当前根工程（独立精简版）的实现、验收边界与实车待测项
+- [07 软件架构图](docs/07-软件架构图.md) —— 当前根工程的分层架构、关键时序、持久化、接线现状与维护约定（改代码前必读）
 - [app-classes.txt](docs/app-classes.txt) —— 业务类全名清单，供搜索定位
 
 ## 辅助资料与调试环境

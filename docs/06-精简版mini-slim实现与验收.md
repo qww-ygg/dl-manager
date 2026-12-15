@@ -12,7 +12,7 @@ byd控车· 实现与验收边界
 | 项 | 值 |
 | --- | --- |
 | applicationId | `com.qinl.car.slim` |
-| versionName / versionCode | `0.2.10-legacy` / `12`（本轮提交版本；构建目录迁移构建为 `0.2.9-legacy` / `11`；真机验收的构建包为 `0.2.3-legacy` / `5`，见 §2.6） |
+| versionName / versionCode | `0.2.11-legacy` / `13`（本轮提交版本，纯文档/规则变更，代码与上一版一致；构建目录迁移构建为 `0.2.9-legacy` / `11`；真机验收的构建包为 `0.2.3-legacy` / `5`，见 §2.6） |
 | minSdk / targetSdk | 25 / 34 |
 | 构建产物 | `build/app/outputs/apk/debug/app-debug.apk`（debug 签名） |
 | 依赖 | coroutines 1.7.3、okhttp 4.12、zxing 3.5.3、security-crypto 1.1.0-alpha06 |
@@ -131,17 +131,30 @@ byd控车· 实现与验收边界
 
 ## 5. 关键代码索引（本壳）
 
+> 分层架构、模块依赖、关键时序与“当前接线现状”（哪些已接线、哪些未接线）统一见[软件架构图](07-软件架构图.md)。**改代码前先看架构图，改完代码后同步更新架构图**（见 `AGENTS.md §0.2`）。下表只列最常用的入口。
+
 | 关注点 | 位置 |
 | --- | --- |
-| 应用入口 / 五页装配 | `app/src/main/java/com/qinl/car/slim/ui/MainActivity.kt` |
+| 应用入口 / 四标签装配（车辆/蓝牙/消息/用户） | `app/src/main/java/com/qinl/car/slim/ui/MainActivity.kt` |
+| 设计系统（颜色/卡片/按钮/胶囊/图标） | `app/src/main/java/com/qinl/car/slim/ui/DmUi.kt` |
+| 车辆页（只读车况：状态/胎压/环境/详情；无车控入口） | `app/src/main/java/com/qinl/car/slim/ui/hub/HomePane.kt` |
+| 蓝牙页（参数卡/预演/波形/授权与连接按钮） | `app/src/main/java/com/qinl/car/slim/ui/hub/BlePane.kt` |
+| 蓝牙页会话状态（草稿/已保存/RSSI/预演） | `app/src/main/java/com/qinl/car/slim/ui/hub/BleState.kt` |
 | 蓝牙调参页 + 预演显示 | `app/src/main/java/com/qinl/car/slim/ui/hub/TunePane.kt` |
-| 首页（状态/车控/空调/环境/详情/胎压） | `app/src/main/java/com/qinl/car/slim/ui/hub/HomePane.kt` |
-| 消息页（操作日志/快照/历史/联动/报表） | `app/src/main/java/com/qinl/car/slim/ui/hub/MessagePane.kt` |
+| 消息页（操作日志/云端快照/历史/联动只读卡/报表） | `app/src/main/java/com/qinl/car/slim/ui/hub/MessagePane.kt` |
+| 云端组合根（授权/车况/云控/状态汇聚） | `app/src/main/java/com/qinl/car/slim/core/SlimCore.kt` |
+| 内核契约与装配点（`CoreWiring`/`NotWiredCore`） | `app/src/main/java/com/qinl/car/slim/core/CoreGateway.kt` |
+| 壳状态聚合（`SlimStore`/`ParamsStore`） | `app/src/main/java/com/qinl/car/slim/state/AppStore.kt` |
+| 云端提供者（扫码/车况/指令适配） | `app/src/main/java/com/qinl/car/slim/cloud/QrCloudProvider.kt` |
+| 云端执行体（车况/云控/回执） | `app/src/main/java/com/qinl/car/slim/cloud/legacy/WatchCloud.kt` |
+| 蓝牙控制器（`MiniBluetoothManager` + `CoreGateway`） | `app/src/main/java/com/qinl/car/slim/ble/MiniBleController.kt` |
+| 蓝牙 GATT / 主动 RSSI | `app/src/main/java/com/qinl/car/slim/ble/MiniGattLink.kt` |
+| 老钥匙 PWD / 新 DK 协议 | `app/src/main/java/com/qinl/car/slim/ble/LegacyBleProtocol.kt`、`app/src/main/java/com/qinl/car/slim/ble/BleProtocol.kt` |
+| 判定参数（阈值/EMA/冷却/保护）与持久化 | `app/src/main/java/com/qinl/car/slim/config/SlimTuneConfig.kt` |
 | 前台只读预演会话 | `app/src/main/java/com/qinl/car/slim/auto/ForegroundAutoObserver.kt` |
 | 纯 Kotlin 判定核 | `app/src/main/java/com/qinl/car/slim/auto/AutoObserveJudge.kt` |
-| 判定参数（阈值/EMA/冷却/保护） | `app/src/main/java/com/qinl/car/slim/auto/AutoObserveConfig.kt` |
-| 蓝牙 GATT / 主动 RSSI | `app/src/main/java/com/qinl/car/slim/ble/MiniGattLink.kt` |
-| 蓝牙控制器 / 控车入口 | `app/src/main/java/com/qinl/car/slim/ble/MiniBleController.kt` |
+| 操作日志（脱敏/过滤/导出） | `app/src/main/java/com/qinl/car/slim/history/OperationJournal.kt` |
+| 加密凭据存储 | `app/src/main/java/com/qinl/car/slim/compat/CredentialManager.kt` |
 | 判定核离线自检 | `app/src/test/java/com/qinl/car/slim/auto/AutoObserveSelfTest.kt` |
 | 预演会话离线自检 | `app/src/test/java/com/qinl/car/slim/auto/ForegroundAutoObserverSelfTest.kt` |
 

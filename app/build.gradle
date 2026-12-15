@@ -11,8 +11,8 @@ android {
         applicationId "com.qinl.car.slim"
         minSdk 25
         targetSdk 34
-        versionCode 12
-        versionName "0.2.10-legacy"
+        versionCode 13
+        versionName "0.2.11-legacy"
     }
 
     buildTypes {
